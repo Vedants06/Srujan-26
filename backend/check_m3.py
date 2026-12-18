@@ -58,7 +58,7 @@ with TestClient(app) as c:
         while time.time() - t0 < 1.0:
             m = ws.receive_json()
             n += 1
-        check("WebSocket: one message per tick at 12x, contract shape", n >= 9 and KEYS <= set(m) and len(m["readings"]) == 30,
+        check("WebSocket: capped updates at 12x, contract shape", 7 <= n <= 11 and KEYS <= set(m) and len(m["readings"]) == 30,
               f"{n} msgs/s")
         c.post("/api/sim", json=dict(speed=60))
         ws.receive_json()
@@ -66,7 +66,7 @@ with TestClient(app) as c:
         while time.time() - t0 < 1.0:
             ws.receive_json()
             n += 1
-        check("WebSocket keeps up at 60x", n >= 45, f"{n} msgs/s")
+        check("WebSocket remains capped at 60x", 7 <= n <= 11, f"{n} msgs/s")
         c.post("/api/sim", json=dict(speed=12))
         st = c.get("/api/state").json()
         check("GET /api/state = latest tick", KEYS <= set(st))

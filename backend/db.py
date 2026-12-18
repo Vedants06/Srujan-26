@@ -11,7 +11,7 @@ if _env.exists():                                    # tiny .env loader, no extr
             os.environ.setdefault(k.strip(), v.strip())
 
 SCHEMA = [
-    "DROP TABLE IF EXISTS readings", "DROP TABLE IF EXISTS sensors", "DROP TABLE IF EXISTS faults",
+    "DROP TABLE IF EXISTS quality_readings", "DROP TABLE IF EXISTS readings", "DROP TABLE IF EXISTS sensors", "DROP TABLE IF EXISTS faults",
     "DROP TABLE IF EXISTS alerts", "DROP TABLE IF EXISTS actions", "DROP TABLE IF EXISTS benchmark_runs",
     "CREATE TABLE alerts (id INTEGER PRIMARY KEY, type TEXT, severity TEXT, location TEXT, start_ts TIMESTAMP,"
     " end_ts TIMESTAMP, litres_lost REAL, rupees_lost REAL, status TEXT, explanation TEXT, action TEXT, details TEXT)",
@@ -26,14 +26,16 @@ SCHEMA = [
 
 
 def is_pg():
-    return bool(os.environ.get("DATABASE_URL"))
+    return bool(os.environ.get("DATABASE_URL")) and not os.environ["DATABASE_URL"].startswith("sqlite:///")
 
 
 def connect():
     if is_pg():
         import psycopg                               # only needed for NeonDB
         return psycopg.connect(os.environ["DATABASE_URL"])
-    return sqlite3.connect(os.environ.get("SQLITE_PATH", "aquatwin.db"), check_same_thread=False)  # we lock it ourselves
+    url = os.environ.get("DATABASE_URL", "")
+    path = url.removeprefix("sqlite:///") if url.startswith("sqlite:///") else os.environ.get("SQLITE_PATH", "aquatwin.db")
+    return sqlite3.connect(path, check_same_thread=False)  # we lock it ourselves
 
 
 def sql(q):
@@ -111,6 +113,8 @@ def delete_live(conn, since):
     """Drop everything the live run wrote (reset): readings after the history, and all alerts/actions/faults."""
     cur = conn.cursor()
     cur.execute(sql("DELETE FROM readings WHERE ts >= ?"), (since,))
+    cur.execute("CREATE TABLE IF NOT EXISTS quality_readings (ts TIMESTAMP NOT NULL, details TEXT NOT NULL)")
+    cur.execute(sql("DELETE FROM quality_readings WHERE ts >= ?"), (since,))
     for t in ("alerts", "actions", "faults"):
         cur.execute(f"DELETE FROM {t}")
     conn.commit()
@@ -134,3 +138,13 @@ def latest_benchmark(conn):
     cur.execute("SELECT id, ts, results FROM benchmark_runs ORDER BY id DESC LIMIT 1")
     row = cur.fetchone()
     return None if row is None else dict(id=row[0], ts=str(row[1]), **json.loads(row[2]))
+
+
+def insert_quality(conn, snapshots):
+    """Portable additive migration, also works with existing seeded databases."""
+    import json
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE IF NOT EXISTS quality_readings (ts TIMESTAMP NOT NULL, details TEXT NOT NULL)")
+    cur.executemany(sql("INSERT INTO quality_readings VALUES (?,?)"),
+                    [(ts, json.dumps({k: v for k, v in snap.items() if k != "history"})) for ts, snap in snapshots])
+    conn.commit()

@@ -4,18 +4,18 @@ import { useState } from 'react'
 import { post, useLive, type Network } from './live'
 
 const PRESETS: { label: string; body: object; then?: object; note: string }[] = [
-  { label: '💥 Burst Zone A', body: { type: 'burst', target: 'ZA' }, note: 'Big pipe break: red pipe, valve V-A closes itself' },
-  { label: '🚽 Toilet leak Hostel B', body: { type: 'tap_left_open', target: '2', magnitude: 6 }, then: { jump_to: '02:00' }, note: 'Small leak: caught by the night check (jumps to 02:00)' },
-  { label: '💧 Hidden leak Canteen pipe', body: { type: 'leak', target: 'S3', magnitude: 20 }, note: 'Water balance finds the exact pipe' },
-  { label: '🌊 Overflow Canteen tank', body: { type: 'overflow', target: '3' }, note: 'Float valve stuck: inlet closed automatically' },
-  { label: '📟 Stuck meter Canteen', body: { type: 'sensor_fault', target: 'C3', kind: 'flatline' }, note: 'Sensor fault, NOT a leak' },
-  { label: '🚱 Supply cut 50%', body: { type: 'supply_cut', magnitude: 0.5 }, note: 'Shortage: try Fair supply on the dashboard' },
+  { label: 'Burst Zone A', body: { type: 'burst', target: 'ZA' }, note: 'Big pipe break: red pipe, valve V-A closes itself' },
+  { label: 'Toilet leak Hostel B', body: { type: 'tap_left_open', target: '2', magnitude: 6 }, then: { jump_to: '02:00' }, note: 'Small leak: caught by the night check (jumps to 02:00)' },
+  { label: 'Hidden leak Canteen pipe', body: { type: 'leak', target: 'S3', magnitude: 20 }, note: 'Water balance finds the exact pipe' },
+  { label: 'Overflow Canteen tank', body: { type: 'overflow', target: '3' }, note: 'Float valve stuck: inlet closed automatically' },
+  { label: 'Stuck meter Canteen', body: { type: 'sensor_fault', target: 'C3', kind: 'flatline' }, note: 'Sensor fault, NOT a leak' },
+  { label: 'Supply cut 50%', body: { type: 'supply_cut', magnitude: 0.5 }, note: 'Shortage: try Fair supply on the dashboard' },
 ]
 const KINDS = ['leak', 'burst', 'overflow', 'tap_left_open', 'sensor_fault', 'supply_cut']
 
 export function Chaos({ net }: { net: Network | null }) {
   const m = useLive(500)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const [custom, setCustom] = useState(false)
   const [f, setF] = useState({ type: 'leak', target: 'ZA', magnitude: '', kind: 'flatline', duration: '' })
   const [msg, setMsg] = useState('')
@@ -40,7 +40,7 @@ export function Chaos({ net }: { net: Network | null }) {
   }
   return (
     <div className={`chaos-panel ${open ? '' : 'shut'}`}>
-      <h3 onClick={() => setOpen(!open)}>🎛 Chaos panel {open ? '▾' : '▸'}</h3>
+      <h3 onClick={() => setOpen(!open)}>Scenario controls {open ? '▾' : '▸'}</h3>
       {open && <>
         <div className="presets">{PRESETS.map((p) => <button key={p.label} title={p.note} onClick={() => run(p)}>{p.label}</button>)}</div>
         <button className="link" onClick={() => setCustom(!custom)}>{custom ? '− custom fault' : '+ custom fault'}</button>
@@ -59,9 +59,9 @@ export function Chaos({ net }: { net: Network | null }) {
         <div className="clockctl">
           {[1, 12, 60].map((s) => <button key={s} className={m?.speed === s ? 'on' : ''} onClick={() => post('/api/sim', { speed: s })}>{s}×</button>)}
           <button onClick={() => post('/api/sim', { paused: !m?.paused })}>{m?.paused ? '▶ Play' : '⏸ Pause'}</button>
-          <button onClick={() => post('/api/sim', { jump_to: '02:00' })}>🌙 02:00</button>
-          <button onClick={() => post('/api/sim', { jump_to: '08:00' })}>☀ 08:00</button>
-          <button className="danger" onClick={() => post('/api/reset')}>↺ Reset</button>
+          <button onClick={() => post('/api/sim', { jump_to: '02:00' })}>Jump to 02:00</button>
+          <button onClick={() => post('/api/sim', { jump_to: '08:00' })}>Jump to 08:00</button>
+          <button className="danger" onClick={() => post('/api/reset')}>Reset network</button>
         </div>
         {(m?.faults.length ?? 0) > 0 && (
           <div className="active">Active faults:{m!.faults.map((x) => (

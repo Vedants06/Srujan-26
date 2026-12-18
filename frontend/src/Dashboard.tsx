@@ -32,10 +32,10 @@ function Kpis() {
   // Four numbers, not six. These are the ones a judge should be able to read
   // from across the room; the rest live in the panels that explain them.
   const items: [string, string, string?][] = [
-    ['Water saving score', sc ? `${sc.campus}` : '\u2026', sc && sc.campus < 80 ? 'bad' : 'good'],
-    ['Unexplained loss', m ? `${(m.readings['M0'] ?? 0).toFixed(1)}` : '\u2026', undefined],
-    ['Lost to faults', m ? rs(m.totals.rupees_lost) : '\u2026', m && m.totals.rupees_lost > 0 ? 'bad' : undefined],
-    ['Open alerts', m ? String(m.open_alerts.length) : '\u2026', m && m.open_alerts.length ? 'bad' : 'good'],
+    ['Water saving score', sc ? `${sc.campus}/100` : '—', sc && sc.campus < 80 ? 'bad' : 'good'],
+    ['Campus inflow · L/min', m?.readings['M0'] != null ? `${m.readings['M0'].toFixed(1)}` : '—', undefined],
+    ['Lost to faults', m ? rs(m.totals.rupees_lost) : '—', m && m.totals.rupees_lost > 0 ? 'bad' : undefined],
+    ['Open alerts', m ? String(m.open_alerts.length) : '—', m && m.open_alerts.length ? 'bad' : 'good'],
   ]
   return (
     <div className="kpis">
@@ -59,7 +59,7 @@ function History({ b, name }: { b: string; name: string }) {
         <div className="seg">{(['24h', '30d'] as const).map((s) => <button key={s} className={s === span ? 'on' : ''} onClick={() => setSpan(s)}>{s}</button>)}</div></div>
       <ResponsiveContainer width="100%" height={210}>
         <ComposedChart data={data} margin={{ left: -10, right: 0, top: 6 }}>
-          <CartesianGrid stroke="#eee3d3" vertical={false} />
+          <CartesianGrid stroke="#e6e9e8" vertical={false} />
           <XAxis dataKey="ts" tickFormatter={span === '24h' ? hhmm : day} minTickGap={40} fontSize={11} />
           <YAxis yAxisId="l" fontSize={11} unit="" />
           <YAxis yAxisId="t" orientation="right" domain={[0, 100]} fontSize={11} unit="%" />
@@ -85,7 +85,7 @@ function ForecastPanel({ b, name }: { b: string; name: string }) {
       {f && <p className="sub">Next 7 days <b>{kl(f.next_7d_litres)}</b> ({f.change_pct > 0 ? '+' : ''}{f.change_pct}% vs last week) · tested error <b>{f.mape_daily_pct}%</b> per day</p>}
       <ResponsiveContainer width="100%" height={170}>
         <ComposedChart data={data} margin={{ left: -10, right: 4 }}>
-          <CartesianGrid stroke="#eee3d3" vertical={false} />
+          <CartesianGrid stroke="#e6e9e8" vertical={false} />
           <XAxis dataKey="ts" tickFormatter={day} minTickGap={30} fontSize={11} />
           <YAxis fontSize={11} />
           <Tooltip labelFormatter={(t) => String(t).replace('T', ' ').slice(0, 16)} formatter={(v) => (Array.isArray(v) ? `${v[0]}–${v[1]} L/min` : `${v} L/min`)} />
@@ -101,7 +101,7 @@ function Recs() {
   const recs = usePoll<Rec[]>('/api/recommendations', 4000)
   return (
     <div className="panel">
-      <h3>What to do</h3>
+      <h3>Recommended actions</h3>
       <ol className="recs">
         {(recs ?? []).slice(0, 6).map((r, i) => (
           <li key={i} className={`p${r.priority}`}><span>{r.text}</span>{r.rupees_per_month > 0 && <em>save {rs(r.rupees_per_month)}/month</em>}</li>
@@ -154,22 +154,23 @@ function WaterBalance({ net }: { net: Network }) {
   const r = m?.readings ?? {}
   const inflow = r['M0'] ?? 0
   const metered = net.buildings.reduce((s, b) => s + (r['B' + b.id] ?? 0), 0)
-  const gap = Math.max(0, inflow - metered)
+  const valid = r['M0'] != null && net.buildings.every((b) => r['B' + b.id] != null)
+  const gap = valid ? Math.max(0, inflow - metered) : 0
   const pct = inflow > 0 ? (gap / inflow) * 100 : 0
   const rupees = (gap * 60 * 24 * 30 * 25) / 1000
-  const hot = gap > 2
+  const hot = valid && gap > Math.max(5, inflow * 0.03)
   const width = inflow > 0 ? Math.min(100, (metered / inflow) * 100) : 0
   return (
     <div className={`panel bal ${hot ? 'hot' : ''}`}>
-      <h3>Campus water balance</h3>
+      <h3>Distribution balance</h3>
       <div className="bal-top">
         <div>
-          <small>Unexplained loss</small>
-          <b>{gap.toFixed(1)}<i>L/min</i></b>
+          <small>Trunk + zone imbalance</small>
+          <b>{valid ? gap.toFixed(1) : '—'}<i>L/min</i></b>
         </div>
         <div className="bal-right">
           <small>{pct.toFixed(1)}% of inflow</small>
-          <em>₹{Math.round(rupees).toLocaleString('en-IN')}/mo</em>
+          <em>{valid ? `₹${Math.round(rupees).toLocaleString('en-IN')}/mo projected` : 'Readings unavailable'}</em>
         </div>
       </div>
       <div className="bal-track">
@@ -180,6 +181,7 @@ function WaterBalance({ net }: { net: Network }) {
         </svg>
       </div>
       <p className="sub">Trunk <b>{inflow.toFixed(1)}</b> · metered at inlets <b>{metered.toFixed(1)}</b> L/min</p>
+      <p className="sub">Before building meters only. Service-pipe leaks are tracked in incidents. Projection assumes ₹25/kL.</p>
     </div>
   )
 }
@@ -275,7 +277,7 @@ function UsagePatterns({ net }: { net: Network }) {
         <div>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={p.daily} margin={{ left: -6, right: 0, top: 4 }}>
-              <CartesianGrid stroke="#eee3d3" vertical={false} />
+              <CartesianGrid stroke="#e6e9e8" vertical={false} />
               <XAxis dataKey="date" tickFormatter={(d) => day(String(d))} minTickGap={24} fontSize={11} />
               <YAxis fontSize={11} tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`} />
               <Tooltip labelFormatter={(d) => `${day(String(d))}${new Date(String(d)).getDay() % 6 === 0 ? ' (weekend)' : ''}`}
@@ -311,7 +313,7 @@ export function Dashboard({ net }: { net: Network }) {
   const name = net.buildings.find((b) => b.id === sel)?.name ?? ''
   return (
     <div className="dash">
-      <div className="dash-waves" aria-hidden="true" />
+      <div className="page-heading"><div><p className="eyebrow">FACILITIES / WATER NETWORK</p><h1>Network overview</h1><p>Six buildings. One connected water system.</p></div><span className="simulation-label">SIMULATED NETWORK</span></div>
       <Kpis />
       <div className="dash-body">
         <aside className="rail">

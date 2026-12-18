@@ -1,8 +1,9 @@
+import type { QualityState } from './qualityTypes'
 // Live data from the AquaTwin API (CONTRACT.md). One WebSocket for the whole app.
 // 3D components read `live.msg` inside useFrame (no re-render per tick); the HUD uses the useLive() hook.
 import { useEffect, useState } from 'react'
 
-export const API = (import.meta.env.VITE_API as string | undefined) ?? 'http://127.0.0.1:8000'
+export const API = (import.meta.env.VITE_API as string | undefined) ?? ''
 
 export type Alert = {
   id: number; type: string; severity: string; location: string; location_name: string
@@ -12,6 +13,7 @@ export type Alert = {
 export type Fault = { id: number; type: string; target: string | null; magnitude: number | null; kind: string | null }
 export type Action = { id: number; ts: string; alert_id: number | null; action: string; target: string; saved_l: number }
 export type Msg = {
+  quality?: Omit<QualityState, 'history'>
   sim_time: string; speed: number; paused: boolean
   readings: Record<string, number | null>
   valves: Record<string, 'OPEN' | 'CLOSED'>; pump: 'ON' | 'OFF'
@@ -34,11 +36,11 @@ function connect() {
   if (started) return
   started = true
   const open = () => {
-    const ws = new WebSocket(API.replace(/^http/, 'ws') + '/ws/live')
+    const ws = new WebSocket(new URL('/ws/live', API || location.origin).href.replace(/^http/, 'ws'))
     ws.onopen = () => { live.connected = true }
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data) as Msg
-      if (!m.readings || Object.keys(m.readings).length === 0) return   // reset snapshot: the next tick has data
+      if (!m.readings) return
       live.msg = m
       live.tick++
       live.listeners.forEach((f) => f(m))
@@ -73,7 +75,7 @@ export function useNetwork() {
 }
 
 export const post = (path: string, body: unknown = {}) =>
-  fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json())
+  fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ detail: 'Cannot reach the server. Check the connection and try again.' }))
 
 export const get = <T,>(path: string): Promise<T> => fetch(API + path).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
 
@@ -94,4 +96,15 @@ export function usePoll<T>(path: string | null, everyMs = 5000) {
 /** Subscribe to every tick (for one-off effects like packet animations). */
 export function useTick(f: Listener) {
   useEffect(() => { connect(); live.listeners.add(f); return () => { live.listeners.delete(f) } }, [f])
+}
+
+/** Poll connection status independently of incoming frames, including disconnects. */
+export function useConnection() {
+  const [connected, setConnected] = useState(live.connected)
+  useEffect(() => {
+    connect()
+    const timer = setInterval(() => setConnected(live.connected), 500)
+    return () => clearInterval(timer)
+  }, [])
+  return connected
 }

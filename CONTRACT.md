@@ -126,3 +126,16 @@ Errors: 400 for bad input, 404 for unknown ids. Interactive docs: `http://127.0.
 - `status`: `open` → `resolved` when the condition clears for 30 min; `mitigated` when an automatic action fired (stays until an operator resolves it)
 
 The network layout is config (`network.py`), not database tables. It never changes at runtime.
+
+## Optional quality station extension
+
+`GET/POST /api/quality` controls a deterministic source-water station. POST body:
+`{operation: "preset"|"calibrate"|"close"|"acknowledge", value?: string}`. Presets are
+`clear`, `muddy`, `salty`, `warm`, `sensor_dropout`. Samples share the campus five-minute
+tick. The separate V-Q interlock stops source inflow without changing V-A/V-B/V-1..6.
+Two failed samples latch closed; three good samples permit explicit acknowledgement.
+No forced-open command exists. WebSocket snapshots add `quality` (without history);
+full history/events come from GET. Live records use portable `quality_readings`
+with JSON-as-TEXT. This extension does not change existing sensor IDs or detector
+contracts and does not certify water as potable. Physical circuit execution/Proteus
+and real firmware are not implemented.

@@ -24,7 +24,7 @@ npm install
 npm run dev                             # http://localhost:5173  (add ?fps for a frame counter)
 ```
 
-Views: **1 · Campus** (click a grey sensor box to fly into its hardware) · **2 · Hardware** · **3 · Data journey** · **4 · Dashboard**. The **chaos panel** (bottom-left) breaks things on purpose. Click any alert for its full story.
+The app opens on the operations overview. Views: **1 · Campus** (click a grey sensor box to fly into its hardware) · **2 · Hardware** · **3 · Data journey** · **4 · Dashboard**. The **chaos panel** (bottom-left) breaks things on purpose. Click any alert for its full story.
 
 ## Checks
 
@@ -43,7 +43,7 @@ python demo_check.py # rehearses DEMO.md twice against the running API (run the 
 simulator.py ─tick─► brain.py (7 detectors + auto valves) ─► insights.py (forecast, tips, fair supply)
       ▲                        │                                   │
       └── chaos / valves ── app.py (FastAPI + WebSocket) ──► NeonDB (background writer)   notify.py ─► WhatsApp
-                                     │ one message per tick
+                                     │ at most 10 updates/sec (events buffered)
                           frontend: React Three Fiber 3D views + Recharts dashboard
 ```
 
@@ -126,3 +126,67 @@ Building models: **City Kit (Commercial) 2.1 by Kenney** (www.kenney.nl), CC0 pu
 - "SSD1306 OLED Screen 128x32 (i2c Version)" by Jamie Hamel-Smith (jamie3d): https://sketchfab.com/3d-models/ssd1306-oled-screen-128x32-i2c-version-7c6f63e7a62b4b2a895b52778426a7ed
 
 All other 3D parts are drawn in code.
+
+
+## Operations UI and reliability updates
+
+- Overview-first layout with a neutral palette, restrained status colors, a building rail,
+  and an incident sidebar. Scenario controls are collapsed by default.
+- Frontend uses same-origin `/api` and `/ws`; Vite proxies to port 8000. In production,
+  configure the reverse proxy equivalently, or set `VITE_API` to the API origin.
+- `?lowgpu=true` disables bloom/shadows, reduces pixel density and leak particles, and
+  removes background city/cloud decoration. `?no3d` forces the independent 2D path.
+- 3D modules load on demand. WebGL/model errors do not remove the dashboard.
+- WebSocket transport runs separately from simulation at <=10 Hz. Pending alerts and
+  actions are buffered across skipped ticks. Paused sessions still receive status frames.
+- “Campus inflow” is the main meter, not loss. Distribution balance covers trunk/zone
+  pipes only; service losses are reported by the building detectors. Its monthly cost
+  is a projection at the placeholder ₹25/kL tariff, not a bill.
+- `DATABASE_URL=sqlite:///local.db python seed.py` is supported from `backend/`.
+- Additional regressions: `cd backend && python -m unittest test_regressions.py`.
+- Test dependencies: `pip install httpx` in addition to backend requirements.
+
+The waterproof level probe is code-built; the unrelated HC-SR04 asset is no longer
+used. Other imported hardware retains its original attribution. This does not change
+the locked PRD's original-code-only hardware requirement; imported model use remains
+a documented scope deviation.
+
+## Source-water quality station (optional extension)
+
+Open **Water quality** in the navigation. This is an original native Python/React
+simulation inspired by the requested circuit, not a Proteus project, Arduino emulator,
+or physical ESP32 connection. It needs no downloaded DLL, HEX or third-party circuit
+library. The existing campus simulator and five-minute tick remain authoritative.
+
+### Demo
+1. Start with **Clear reference**. Select **Calibrate clear reference** to record a
+   synthetic one-point turbidity zero. TDS uses a demo linear voltage transfer and
+   2%/°C compensation to 25 °C, not an instrument-grade calibration.
+2. Select **Muddy water**, **Salty water**, or **Sensor dropout**. After two failed
+   samples, dedicated source valve **V-Q closes**, stopping new campus inflow.
+3. Select **Clear reference**, wait for three valid in-limit samples, then choose
+   **Acknowledge & reopen**. Leak-isolation valves and pump commands are independent.
+4. **Warm water** demonstrates temperature compensation without claiming the
+   temperature alone makes water unsafe. Manual closing is always available;
+   forced reopening during a failed or pending check is deliberately not offered.
+5. Inspect the clickable **Circuit** diagram and **3D devices** tab: ESP32, TDS
+   interface/probe, optical turbidity probe, DS18B20, relay/driver, V-Q, and live OLED.
+
+`backend/quality.py` contains deterministic scenario profiles and demo limits
+(500 ppm TDS; 5 NTU turbidity). These are demonstration assumptions, not a regulatory
+or potability assessment. TDS/turbidity/temperature cannot exclude microbial or
+chemical hazards. Existing tank contents are neither tested nor decontaminated by
+closing the source valve. All quality alerts use **within monitoring limits** or
+**isolated**, never a certified "safe to drink" claim.
+
+- `GET /api/quality`: readings, history (last 288 ticks), state and last 50 events.
+- `POST /api/quality`: `{operation, value?}`; operations `preset`, `calibrate`,
+  `close`, `acknowledge`. Presets: `clear`, `muddy`, `salty`, `warm`, `sensor_dropout`.
+- `/ws/live` includes compact quality state; full charts use the quality endpoint.
+- `quality_readings(ts, details TEXT)` is created additively for existing SQLite/
+  Postgres databases. It stores live samples and command snapshots including events.
+  The UI's history is session-scoped; restart/reset rebuilds the in-memory station.
+- The circuit is a functional signal/power illustration, not construction-ready
+  electrical documentation. It includes ADC1 pins, the 2:3 voltage divider, the
+  DS18B20 pull-up, compatible relay-input driver, and solenoid flyback orientation.
+- Run regressions: `cd backend && python -m unittest test_quality.py test_regressions.py`.

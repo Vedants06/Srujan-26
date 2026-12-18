@@ -6,6 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import type { CameraControls } from '@react-three/drei'
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
+import { SceneBoundary, lowGpu } from './SceneBoundary'
 import { COLORS, type Node, type V3 } from './layout'
 import { live, useLive } from './live'
 
@@ -143,7 +144,7 @@ function GlbBody({ url, size, rot, flat, anchor, onAnchor }: { url: string; size
     c.position.set(-ctr.x, -b.min.y, -ctr.z)
     c.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true } })
     const w = new THREE.Group(); w.add(c); return w
-  }, [scene, size, rot])
+  }, [scene, size, rot, flat])
   useEffect(() => {   // where a named material ended up, so live overlays (the OLED text) can sit exactly on it
     if (!anchor || !onAnchor) return
     obj.updateMatrixWorld(true)
@@ -162,7 +163,7 @@ const NO_ROT: V3 = [0, 0, 0]   // a stable default: a fresh [] each render would
 function Fitted({ file, size, rot = NO_ROT, flat, anchor, onAnchor, fallback }: { file: string; size: number; rot?: V3; flat?: boolean; anchor?: string; onAnchor?: (a: Anchor) => void; fallback: React.ReactNode }) {
   const url = `/models/hw/${file}.glb`
   const ok = useFileExists(url)
-  return ok ? <Suspense fallback={fallback}><GlbBody url={url} size={size} rot={rot} flat={flat} anchor={anchor} onAnchor={onAnchor} /></Suspense> : <>{fallback}</>
+  return ok ? <SceneBoundary fallback={fallback}><Suspense fallback={fallback}><GlbBody url={url} size={size} rot={rot} flat={flat} anchor={anchor} onAnchor={onAnchor} /></Suspense></SceneBoundary> : <>{fallback}</>
 }
 
 /** H1 ESP32 DevKit V1: the brain of the box. LED blinks on every packet sent. */
@@ -428,7 +429,7 @@ function LevelSensor({ node }: { node: Node }) {
     <group position={[7, 0, 0.6]}>
       <mesh position={[0, 1.4, 0]}><cylinderGeometry args={[1.1, 1.1, 2.8, 32, 1, true]} /><meshStandardMaterial color="#dfe9f2" transparent opacity={0.3} side={THREE.DoubleSide} /></mesh>
       <mesh ref={water} position={[0, 1, 0]}><cylinderGeometry args={[1.02, 1.02, 2.6, 32]} /><meshStandardMaterial color={COLORS.water} transparent opacity={0.8} /></mesh>
-      <group position={[0, 3.3, 0]}><Fitted file="hcsr04" size={1.5} rot={FLIP} fallback={<mesh position={[0, 0.25, 0]} castShadow><cylinderGeometry args={[0.28, 0.28, 0.5, 24]} /><meshStandardMaterial color="#1b1b1b" /></mesh>} /></group>
+      <group position={[0, 3.3, 0]}><Fitted file="jsn-sr04t" size={1.5} rot={FLIP} fallback={<mesh position={[0, 0.25, 0]} castShadow><cylinderGeometry args={[0.28, 0.28, 0.5, 24]} /><meshStandardMaterial color="#1b1b1b" /></mesh>} /></group>
       <group ref={rings}>
         {[0, 1, 2].map((i) => (
           <mesh key={i} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.45, 0.025, 6, 32]} /><meshBasicMaterial color="#8E6CEF" transparent /></mesh>
@@ -511,7 +512,7 @@ export function Hardware({ node }: { node: Node }) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.3, 0]} onClick={() => setHw({ sel: null })}>
         <circleGeometry args={[26, 64]} /><meshStandardMaterial color="#f3ece0" roughness={1} />
       </mesh>
-      <ContactShadows position={[0, -0.28, 0]} scale={34} blur={2.6} far={6} opacity={0.5} />
+      {!lowGpu && <ContactShadows position={[0, -0.28, 0]} scale={34} blur={2.6} far={6} opacity={0.5} />}
       {/* H7 IP65 enclosure: grey tray with the clear lid swung open */}
       <RoundedBox args={[19, 0.3, 9.5]} radius={0.15} position={[0.5, -0.15, -0.2]} receiveShadow castShadow><meshStandardMaterial color="#aeb6bf" roughness={0.55} metalness={0.15} /></RoundedBox>
       <mesh position={[0.5, 2.2, -5.3]} rotation={[-0.25, 0, 0]}><boxGeometry args={[19, 4.8, 0.08]} /><meshPhysicalMaterial color="#cfe0ee" transparent opacity={0.16} roughness={0.05} /></mesh>
@@ -581,17 +582,17 @@ export function HardwareOverlay({ node }: { node: Node }) {
           </>
         ) : <p className="how">Hover a part to see what it is. Click it to zoom in, or start the tour.</p>}
       </div>
-      <Card title={<>📡 Packet sent every tick · <code>campus/water/{node.flow}</code></>}>
+      <Card title={<>Sensor packet · <code>campus/water/{node.flow}</code></>}>
         <pre>{JSON.stringify(packet, null, 2)}</pre>
       </Card>
-      <Card title="🔌 Wiring (ESP32 DevKit V1)">
+      <Card title="Wiring (ESP32 DevKit V1)">
         <table><tbody>
           {WIRING.map(([what, pin, color, note]) => (
             <tr key={what}><td><span className="dot" style={{ background: color }} />{what}</td><td>{pin}</td><td style={{ color: '#7a6f63' }}>{note}</td></tr>
           ))}
         </tbody></table>
       </Card>
-      <div className="card" style={{ fontSize: 11, color: '#6a5f53' }}>3D models: ESP32 by davydtovstyj, HC-SR04 and relay by peddintiudaykiran176, OLED by jamie3d (CC BY 4.0, via Sketchfab).</div>
+      <div className="card" style={{ fontSize: 11, color: '#6a5f53' }}>3D models: ESP32 by davydtovstyj, relay by peddintiudaykiran176, OLED by jamie3d (CC BY 4.0, via Sketchfab).</div>
     </div>
   )
 }

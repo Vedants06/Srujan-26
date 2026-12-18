@@ -129,7 +129,7 @@ class Insights:
             by_hour[i] = [s / n if n else 0.0 for s, n in zip(by_hour[i], n_hour[i])]
             wk[i] = [v for d, v in daily[i].items() if d.weekday() < 5]
             we[i] = [v for d, v in daily[i].items() if d.weekday() >= 5]
-            night[i] = mean(by_hour[i][2:4]) * 120 / mean(daily[i].values()) if daily[i] else 0.0
+            night[i] = mean(by_hour[i][2:4]) * 120 / mean(daily[i].values()) if daily[i] and mean(daily[i].values()) > 0 else 0.0
         dates = sorted(set().union(*[set(daily[i]) for i in bids]))
         if not dates:
             return None
@@ -149,7 +149,7 @@ class Insights:
                              lpcd=round(lpcd, 1), norm_lpcd=NORM_LPCD[b["type"]],
                              vs_norm_pct=round(100 * (lpcd / NORM_LPCD[b["type"]] - 1), 1),
                              night_share_pct=round(100 * night[i], 1),
-                             trend_pct=round(100 * (mean(last7) / mean(prev7) - 1), 1) if prev7 else None,
+                             trend_pct=round(100 * (mean(last7) / mean(prev7) - 1), 1) if prev7 and mean(prev7) > 0 else None,
                              hourly_profile=[round(x, 2) for x in by_hour[i]]))
         campus_day = [dict(date=x.isoformat(), weekend=x.weekday() >= 5,
                            **{r["id"]: round(daily[r["id"]].get(x, 0)) for r in rows}) for x in dates]
@@ -159,7 +159,7 @@ class Insights:
         campus = dict(days=len(dates), avg_litres_day=round(mean(tot)), max_day=dates[tot.index(max(tot))].isoformat(),
                       max_litres=round(max(tot)), weekday_litres=round(mean(wk_t)) if wk_t else None,
                       weekend_litres=round(mean(we_t)) if we_t else None,
-                      trend_pct=round(100 * (mean(tot[-7:]) / mean(tot[-14:-7]) - 1), 1) if len(tot) >= 14 else None)
+                      trend_pct=round(100 * (mean(tot[-7:]) / mean(tot[-14:-7]) - 1), 1) if len(tot) >= 14 and mean(tot[-14:-7]) > 0 else None)
         return dict(campus=campus, buildings=rows, daily=campus_day, findings=self._findings(campus, rows))
 
     @staticmethod
@@ -172,7 +172,7 @@ class Insights:
                        f"and tank filling can be cut accordingly.")
         big = max(rows, key=lambda r: r["avg_litres_day"])
         out.append(f"{big['name']} is the biggest user: {big['avg_litres_day'] / 1000:.1f} kL/day, "
-                   f"{100 * big['avg_litres_day'] / c['avg_litres_day']:.0f}% of the campus.")
+                   f"{100 * big['avg_litres_day'] / max(c['avg_litres_day'], 1):.0f}% of the campus.")
         over = [r for r in rows if r["vs_norm_pct"] > 5]
         if over:
             w = max(over, key=lambda r: r["vs_norm_pct"])

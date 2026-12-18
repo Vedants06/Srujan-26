@@ -1,3 +1,4 @@
+import { lowGpu } from './SceneBoundary'
 // View 1: the campus world (PRD §8.7.5, W1–W9). Everything that moves reads live.msg every frame.
 // The WORLD shows the truth (water spraying from an injected fault right away); COLOURS show what the
 // system has DETECTED (a pipe turns red only when an alert is open for it).
@@ -58,8 +59,8 @@ function PipeRun({ pipe }: { pipe: Pipe }) {
 /** Water spraying out of a leak / burst (from the injected fault = what is really happening). */
 function Spray({ at, strength }: { at: V3; strength: number }) {
   const ref = useRef<THREE.InstancedMesh>(null!)
-  const N = 60
-  const seeds = useMemo(() => Array.from({ length: N }, () => [Math.random(), Math.random() * Math.PI * 2, 0.6 + Math.random()]), [])
+  const N = lowGpu ? 12 : 60
+  const seeds = useMemo(() => Array.from({ length: N }, (_, i) => [(i * 0.61803398875) % 1, ((i * 2.399963) % (Math.PI * 2)), 0.6 + ((i * 0.4142) % 1)]), [N])
   const m4 = useMemo(() => new THREE.Matrix4(), [])
   useFrame(({ clock }) => {
     const h = 1 + Math.min(6, strength / 60)
@@ -703,14 +704,14 @@ export function Campus({ net, onOpenNode }: { net: Network; onOpenNode: (n: Node
       <Suspense fallback={null}>{net.buildings.map((b) => <BuildingBlock key={b.id} b={b} />)}</Suspense>
       <Pump at={lay.pump} />
       <Scenery />
-      <CityLife />
-      <OuterCity />
+      {!lowGpu && <CityLife />}
+      {!lowGpu && <OuterCity />}
       <Garden />
       <UtilityYard />
       <SportsGround />
       <Pond />
       <Plaza />
-      <Clouds />
+      {!lowGpu && <Clouds />}
       <Faults pipes={lay.pipes} buildings={net.buildings} />
     </group>
   )

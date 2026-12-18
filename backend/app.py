@@ -27,6 +27,7 @@ from brain import TARIFF_PER_KL, Brain, public
 PUSH_HZ = 10
 from insights import Insights
 from simulator import Simulator
+from quality import QualityStation
 
 FLUSH_S = 1.0
 RECENT_TICKS = 24 * 60 // N.DT_MIN
@@ -63,13 +64,13 @@ class Writer(threading.Thread):
                 jobs.append(self.q.get_nowait())
             try:
                 conn = conn or db.connect()
-                buf = dict(rows=[], alerts={}, actions=[], faults={})
+                buf = dict(rows=[], alerts={}, actions=[], faults={}, quality=[])
                 for kind, x in jobs:
                     if kind == "reset":
                         self._flush(conn, buf)
                         db.delete_live(conn, x)
-                    elif kind == "rows":
-                        buf["rows"] += x
+                    elif kind in ("rows", "quality"):
+                        buf[kind] += x
                     elif kind == "actions":
                         buf["actions"] += x
                     else:                                  # alerts / faults: keep the latest version of each id
@@ -83,6 +84,8 @@ class Writer(threading.Thread):
 
     @staticmethod
     def _flush(conn, buf):
+        if buf["quality"]:
+            db.insert_quality(conn, buf["quality"])
         if buf["rows"]:
             db.insert_readings(conn, buf["rows"])
         if buf["alerts"]:
@@ -114,13 +117,19 @@ class Twin:
 
     def reset(self):
         self.sim, self.brain, self.ins, self.recent = copy.deepcopy(self.warm)
+        self.quality = QualityStation()
+        self.sim.quality_open = True
         self.speed, self.paused = 12.0, False
+        self.pending_alerts, self.pending_actions = [], []
         self.writer.q.put(("reset", N.LIVE_START.isoformat()))
-        self.last = self.message(self.sim.t, {}, [], [])
+        self.last = self.message(self.sim.t, self.recent[-1][1], [], [])
 
     # ---- ticking ---------------------------------------------------------
     def tick(self):
+        self.quality.step(iso(self.sim.t))
+        self.sim.quality_open = self.quality.valve == "OPEN"
         ts, r = self.sim.step()
+        self.writer.q.put(("quality", [(iso(ts), self.quality.snapshot())]))
         new, acts = self.brain.observe(ts, r)
         self.ins.observe(ts, r, self.brain)
         self.recent.append((ts, r))
@@ -133,6 +142,8 @@ class Twin:
             q.put(("alerts", touched))
         if acts:
             q.put(("actions", [dict(a) for a in acts]))
+        self.pending_alerts.extend(public(a) for a in new)
+        self.pending_actions.extend(action_json(a) for a in acts)
         return ts, r, new, acts
 
     def message(self, ts, r, new, acts):
@@ -140,7 +151,7 @@ class Twin:
                     valves=dict(self.sim.valves), pump="ON" if self.sim.pump_on else "OFF",
                     new_alerts=[public(a) for a in new], new_actions=[action_json(a) for a in acts],
                     open_alerts=[public(a) for a in self.brain.open.values()],
-                    faults=[fault_json(f) for f in self.sim.active], totals=self.totals(), supply=self.supply())
+                    quality={k: v for k, v in self.quality.snapshot().items() if k != "history"}, faults=[fault_json(f) for f in self.sim.active], totals=self.totals(), supply=self.supply())
 
     def supply(self):
         return dict(limit=self.sim.supply_limit, fair=self.sim.fair, index=self.ins.supply_index())
@@ -154,28 +165,27 @@ class Twin:
         self.last = msg
         for ws in list(self.clients):
             try:
-                await ws.send_json(msg)
+                await asyncio.wait_for(ws.send_json(msg), timeout=0.25)
             except Exception:
                 self.clients.discard(ws)
 
     async def loop(self):
-        last_push = 0.0
         while True:
             if self.paused:
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.05)
                 continue
             t0 = time.perf_counter()
-            msg = self.message(*self.tick())
-            # /api/state always answers with the newest frame, whatever we push.
-            self.last = msg
-            # The sim ticks at `speed` per second, but the browser only needs
-            # PUSH_HZ frames a second. At 60x that is 60 -> 10 messages a second,
-            # and nothing is lost: every message carries open_alerts in full.
-            now = time.perf_counter()
-            if now - last_push >= 1.0 / PUSH_HZ:
-                last_push = now
-                await self.broadcast(msg)
+            self.last = self.message(*self.tick())
             await asyncio.sleep(max(0.0, 1 / self.speed - (time.perf_counter() - t0)))
+
+    async def broadcaster(self):
+        """A fixed-rate transport, independent of ticks. Never discard one-off events."""
+        while True:
+            await asyncio.sleep(1 / PUSH_HZ)
+            msg = {**self.last, "speed": self.speed, "paused": self.paused,
+                   "new_alerts": self.pending_alerts, "new_actions": self.pending_actions}
+            self.pending_alerts, self.pending_actions = [], []
+            await self.broadcast(msg)
 
     def jump(self, hhmm):
         """Fast-forward to the next HH:MM with the brain watching every tick (no gaps)."""
@@ -227,8 +237,13 @@ async def lifespan(_):
     twin = Twin()
     print("phone alerts:", ", ".join(notify.channels()) or "off (no Telegram/WhatsApp settings in .env)", flush=True)
     task = asyncio.create_task(twin.loop())
-    yield
-    task.cancel()
+    broadcaster = asyncio.create_task(twin.broadcaster())
+    try:
+        yield
+    finally:
+        task.cancel()
+        broadcaster.cancel()
+        await asyncio.gather(task, broadcaster, return_exceptions=True)
 
 
 app = FastAPI(title="AquaTwin", lifespan=lifespan)
@@ -392,7 +407,7 @@ async def sim_control(req: SimReq):
         twin.paused = req.paused
     if req.jump_to:
         try:
-            await twin.broadcast(twin.jump(req.jump_to))
+            twin.last = twin.jump(req.jump_to)
         except ValueError:
             raise HTTPException(400, "jump_to must be HH:MM")
     return dict(sim_time=iso(twin.sim.t), speed=twin.speed, paused=twin.paused)
@@ -401,7 +416,6 @@ async def sim_control(req: SimReq):
 @app.post("/api/reset")
 async def reset():
     twin.reset()
-    await twin.broadcast(twin.last)
     return dict(sim_time=iso(twin.sim.t), speed=twin.speed, paused=twin.paused)
 
 
@@ -448,3 +462,26 @@ async def set_supply(req: SupplyReq):
     if req.fair is not None:
         twin.sim.fair = req.fair
     return twin.supply()
+
+
+class QualityReq(BaseModel):
+    operation: str
+    value: str | None = None
+
+
+@app.get("/api/quality")
+async def quality_state():
+    return twin.quality.snapshot()
+
+
+@app.post("/api/quality")
+async def quality_control(req: QualityReq):
+    try:
+        out = twin.quality.command(req.operation, req.value, iso(twin.sim.t))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    twin.sim.quality_open = twin.quality.valve == "OPEN"
+    # Controls work while paused; readings retain their sample timestamps.
+    twin.last = {**twin.last, "quality": {k: v for k, v in out.items() if k != "history"}}
+    twin.writer.q.put(("quality", [(iso(twin.sim.t), out)]))
+    return out

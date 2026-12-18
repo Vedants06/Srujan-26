@@ -4,6 +4,7 @@ Physics per tick: demand -> tank (float valve) -> inlet flows -> leaks -> meters
 `rng` draws the same numbers every tick whatever the faults are, so a run with a fault and a run
 without one differ ONLY by that fault. Benchmarks and checks rely on this.
 """
+import math
 import argparse
 import random
 import time
@@ -63,6 +64,7 @@ class Simulator:
         self.float_open = {b["id"]: True for b in N.BUILDINGS}
         self.valves = {v: "OPEN" for v in N.VALVES}
         self.pump_on = True
+        self.quality_open = True
         self.supply_limit, self.fair = None, False   # limit = fraction of campus average demand (M4 fair supply)
         self.recent_use = {b["id"]: b["mean_lpm"] for b in N.BUILDINGS}   # 1-day moving average of demand
         self.active, self.log = [], []           # active faults / every fault ever (ground truth)
@@ -82,6 +84,12 @@ class Simulator:
         if type == "sensor_fault" and kind not in SENSOR_KINDS:
             raise ValueError(f"sensor_fault needs kind in {sorted(SENSOR_KINDS)}")
         magnitude = DEFAULTS.get(type) if magnitude is None else float(magnitude)
+        if magnitude is not None and (not math.isfinite(magnitude) or magnitude < 0):
+            raise ValueError("magnitude must be finite and non-negative")
+        if type == "supply_cut" and magnitude > 1:
+            raise ValueError("supply cut must be between 0 and 1")
+        if duration_min is not None and (not math.isfinite(duration_min) or duration_min <= 0):
+            raise ValueError("duration_min must be finite and positive")
         f = dict(id=self._next_id, type=type, target=target, magnitude=magnitude, kind=kind, start=self.t,
                  end=self.t + timedelta(minutes=duration_min) if duration_min else None)
         self._next_id += 1
@@ -117,9 +125,9 @@ class Simulator:
             return [f for f in self.active if f["type"] == typ]
 
         # who is pressurised
-        zone_open = {k: self.pump_on and self.valves[z["valve"]] == "OPEN" for k, z in N.ZONES.items()}
+        zone_open = {k: self.pump_on and self.quality_open and self.valves[z["valve"]] == "OPEN" for k, z in N.ZONES.items()}
         bldg_open = {b["id"]: zone_open[b["zone"]] and self.valves[b["valve"]] == "OPEN" for b in N.BUILDINGS}
-        pipe_open = {"T1": self.pump_on, **{z["pipe"]: zone_open[k] for k, z in N.ZONES.items()},
+        pipe_open = {"T1": self.pump_on and self.quality_open, **{z["pipe"]: zone_open[k] for k, z in N.ZONES.items()},
                      **{b["pipe"]: bldg_open[b["id"]] for b in N.BUILDINGS}}
 
         # demand (rng drawn for every building every tick, faults or not)
@@ -183,7 +191,7 @@ class Simulator:
         true["M0"] = sum(true[z["meter"]] for z in N.ZONES.values()) + leak["T1"]
 
         # pressure: P = P_upstream - k * Q^2, zero where the pipe is shut
-        p_m0 = max(0.0, (N.P_SOURCE if self.pump_on else 0.0) - N.K_TRUNK * true["M0"] ** 2)
+        p_m0 = max(0.0, (N.P_SOURCE if self.pump_on and self.quality_open else 0.0) - N.K_TRUNK * true["M0"] ** 2)
         true["PR_M0"] = p_m0
         for k, z in N.ZONES.items():
             true["PR_" + z["meter"]] = max(0.0, p_m0 - N.K_ZONE * true[z["meter"]] ** 2) if zone_open[k] else 0.0
