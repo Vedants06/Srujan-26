@@ -250,7 +250,7 @@ function SensorNode() {
   const seen = useRef(0)
   const sticker = useMemo(() => canvasTex(256, 80, (c) => {
     c.fillStyle = '#F4C542'; rr(c, 0, 0, 256, 80, 10); c.fill()
-    c.fillStyle = '#17191c'; c.font = `700 30px ${FONT}`; c.fillText('AquaTwin', 14, 36); c.font = `500 20px ${FONT}`; c.fillText('sensor node · IP65', 14, 64)
+    c.fillStyle = '#17191c'; c.font = `700 30px ${FONT}`; c.fillText('PureIT', 14, 36); c.font = `500 20px ${FONT}`; c.fillText('sensor node · IP65', 14, 64)
   }), [])
   const pcb = (
     <group>
@@ -425,7 +425,7 @@ function Brain({ flash }: { flash: { current: Record<string, number> } }) {
   const head = useMemo(() => canvasTex(1024, 120, (c) => {
     c.fillStyle = '#111316'; c.fillRect(0, 0, 1024, 120)
     c.fillStyle = '#4BA3FF'; rr(c, 36, 34, 52, 52, 13); c.fill()
-    c.fillStyle = '#F2F4F7'; c.font = `600 50px ${FONT}`; c.fillText('AquaTwin brain', 110, 78)
+    c.fillStyle = '#F2F4F7'; c.font = `600 50px ${FONT}`; c.fillText('PureIT brain', 110, 78)
     c.fillStyle = '#7E8691'; c.font = `400 34px ${FONT}`; c.textAlign = 'right'; c.fillText('FastAPI · 7 detectors', 990, 76)
   }), [])
   const vents = useMemo(() => canvasTex(1024, 128, (c) => {
@@ -532,7 +532,7 @@ function drawDash(c: CanvasRenderingContext2D, m: Msg | null, flow: number[]) {
   c.textAlign = 'left'
   c.fillStyle = '#0B0C0E'; c.fillRect(0, 0, W, H)
   c.fillStyle = '#4BA3FF'; rr(c, 28, 20, 32, 32, 8); c.fill()
-  c.fillStyle = '#ECEEF1'; c.font = `600 26px ${FONT}`; c.fillText('AquaTwin', 72, 45)
+  c.fillStyle = '#ECEEF1'; c.font = `600 26px ${FONT}`; c.fillText('PureIT', 72, 45)
   c.fillStyle = '#7E8691'; c.font = `500 19px ${FONT}`; c.fillText('Overview     Usage patterns     Forecast     Fair supply', 230, 44)
   c.textAlign = 'right'; c.fillStyle = '#B4BAC3'; c.font = `500 22px ${FONT}`; c.fillText(hhmm(m), W - 28, 44); c.textAlign = 'left'
   const open = m?.open_alerts ?? []
@@ -584,7 +584,7 @@ function drawPhone(c: CanvasRenderingContext2D, m: Msg | null) {
   c.fillStyle = '#E9EDEF'; rr(c, 348, 22, 38, 18, 5); c.fill()
   c.fillStyle = '#0B0C0E'; rr(c, 162, 16, 96, 26, 13); c.fill()                      // camera island
   c.fillStyle = '#4BA3FF'; c.beginPath(); c.arc(52, 94, 26, 0, 7); c.fill()
-  c.fillStyle = '#E9EDEF'; c.font = `600 25px ${FONT}`; c.fillText('AquaTwin alerts', 92, 90)
+  c.fillStyle = '#E9EDEF'; c.font = `600 25px ${FONT}`; c.fillText('PureIT alerts', 92, 90)
   c.fillStyle = '#8696A0'; c.font = `400 18px ${FONT}`; c.fillText('automatic · online', 92, 116)
   const list = (m?.open_alerts ?? []).filter(serious).slice(-3)
   if (!list.length) {

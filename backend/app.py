@@ -407,7 +407,7 @@ async def lifespan(_):
         await asyncio.gather(task, broadcaster, return_exceptions=True)
 
 
-app = FastAPI(title="AquaTwin", lifespan=lifespan)
+app = FastAPI(title="PureIT", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

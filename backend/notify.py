@@ -2,7 +2,7 @@
 
 Each channel is on only when its settings are in .env; with none set, nothing is sent and nothing breaks.
 
-  WhatsApp : WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
+  WhatsApp : WHATSAPP_ACCESS_TOKEN (older name WHATSAPP_TOKEN also works), WHATSAPP_PHONE_NUMBER_ID,
              WHATSAPP_TO=919812345678:mr,919898765432:hi   (language per number: en / hi / mr, default en)
              optional WHATSAPP_TEMPLATE (approved template name), WHATSAPP_WABA_ID, WHATSAPP_API_VERSION.
   Telegram : TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (English)
@@ -31,7 +31,7 @@ from brain import TARIFF_PER_KL
 NOTIFY = {"critical", "high"}
 GAP_S = 1.0
 API = "https://graph.facebook.com"
-KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TO",
+KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TO",
         "WHATSAPP_API_VERSION", "WHATSAPP_TEMPLATE", "WHATSAPP_WABA_ID")
 sent = []                                   # every message we queued (checks read this)
 _q = queue.Queue()
@@ -40,15 +40,15 @@ _worker = None
 # ---- wording ------------------------------------------------------------------------------------
 # Template body: *bold* labels, one fact per line. {{n}} = the n-th field from fields().
 BODY = {
-    "en": "🚨 *AquaTwin water alert*\n\n*Problem:* {{1}}\n*Where:* {{2}}\n*Severity:* {{3}}\n"
+    "en": "🚨 *PureIT water alert*\n\n*Problem:* {{1}}\n*Where:* {{2}}\n*Severity:* {{3}}\n"
           "*Water wasted:* {{4}} litres/min (about ₹{{5}} per day)\n*Action taken:* {{6}}\n*What to do:* {{7}}\n\n"
-          "Detected at {{8}}. Open the AquaTwin dashboard for live details.",
-    "hi": "🚨 *AquaTwin जल चेतावनी*\n\n*समस्या:* {{1}}\n*स्थान:* {{2}}\n*गंभीरता:* {{3}}\n"
+          "Detected at {{8}}. Open the PureIT dashboard for live details.",
+    "hi": "🚨 *PureIT जल चेतावनी*\n\n*समस्या:* {{1}}\n*स्थान:* {{2}}\n*गंभीरता:* {{3}}\n"
           "*बर्बाद हो रहा पानी:* {{4}} लीटर/मिनट (लगभग ₹{{5}} प्रति दिन)\n*की गई कार्रवाई:* {{6}}\n*क्या करें:* {{7}}\n\n"
-          "{{8}} बजे पता चला। पूरी जानकारी के लिए AquaTwin डैशबोर्ड खोलें।",
-    "mr": "🚨 *AquaTwin पाणी इशारा*\n\n*समस्या:* {{1}}\n*ठिकाण:* {{2}}\n*तीव्रता:* {{3}}\n"
+          "{{8}} बजे पता चला। पूरी जानकारी के लिए PureIT डैशबोर्ड खोलें।",
+    "mr": "🚨 *PureIT पाणी इशारा*\n\n*समस्या:* {{1}}\n*ठिकाण:* {{2}}\n*तीव्रता:* {{3}}\n"
           "*वाया जाणारे पाणी:* {{4}} लिटर/मिनिट (दररोज सुमारे ₹{{5}})\n*केलेली कारवाई:* {{6}}\n*काय करावे:* {{7}}\n\n"
-          "{{8}} वाजता आढळले. संपूर्ण माहितीसाठी AquaTwin डॅशबोर्ड उघडा.",
+          "{{8}} वाजता आढळले. संपूर्ण माहितीसाठी PureIT डॅशबोर्ड उघडा.",
 }
 LANGS = tuple(BODY)
 WORDS = {
@@ -142,6 +142,10 @@ def text(a):
 
 
 # ---- sending --------------------------------------------------------------------------------------
+def _token():
+    return os.environ.get("WHATSAPP_ACCESS_TOKEN") or os.environ.get("WHATSAPP_TOKEN")
+
+
 def recipients():
     """WHATSAPP_TO entries -> [(number, lang)]. '919812345678:mr' -> Marathi; no suffix -> English."""
     out = []
@@ -157,9 +161,9 @@ def requests(a, langs=None):
     succeeds (WhatsApp: approved template first, then the same text). Pure: no network."""
     e = os.environ.get
     out = []
-    if e("WHATSAPP_TOKEN") and e("WHATSAPP_PHONE_NUMBER_ID"):
+    if _token() and e("WHATSAPP_PHONE_NUMBER_ID"):
         url = f"{API}/{e('WHATSAPP_API_VERSION', 'v26.0')}/{e('WHATSAPP_PHONE_NUMBER_ID')}/messages"
-        hdr = {"Authorization": f"Bearer {e('WHATSAPP_TOKEN')}", "Content-Type": "application/json"}
+        hdr = {"Authorization": f"Bearer {_token()}", "Content-Type": "application/json"}
         for to, lang in recipients():
             for lg in langs or [lang]:
                 tries = []
@@ -199,7 +203,7 @@ def disable():
 def channels():
     """Which channels are configured (shown at startup, never the secrets)."""
     e = os.environ.get
-    return [name for name, on in (("whatsapp", e("WHATSAPP_TOKEN") and e("WHATSAPP_PHONE_NUMBER_ID") and recipients()),
+    return [name for name, on in (("whatsapp", _token() and e("WHATSAPP_PHONE_NUMBER_ID") and recipients()),
                                   ("telegram", e("TELEGRAM_BOT_TOKEN") and e("TELEGRAM_CHAT_ID"))) if on]
 
 
@@ -296,9 +300,9 @@ def quality_requests(kind, snap, ts, langs=None):
     """Like requests(), for a water-quality notice: each recipient gets it in their own language."""
     e = os.environ.get
     out = []
-    if e("WHATSAPP_TOKEN") and e("WHATSAPP_PHONE_NUMBER_ID"):
+    if _token() and e("WHATSAPP_PHONE_NUMBER_ID"):
         url = f"{API}/{e('WHATSAPP_API_VERSION', 'v26.0')}/{e('WHATSAPP_PHONE_NUMBER_ID')}/messages"
-        hdr = {"Authorization": f"Bearer {e('WHATSAPP_TOKEN')}", "Content-Type": "application/json"}
+        hdr = {"Authorization": f"Bearer {_token()}", "Content-Type": "application/json"}
         key, default = QTEMPLATE[kind]
         for to, lang in recipients():
             for lg in langs or [lang]:
@@ -334,7 +338,7 @@ def quality_notice(kind, snap, ts):
 def _waba(path, body=None):
     e = os.environ
     req = urllib.request.Request(f"{API}/{e.get('WHATSAPP_API_VERSION', 'v26.0')}/{e['WHATSAPP_WABA_ID']}/{path}",
-                                 headers={"Authorization": f"Bearer {e['WHATSAPP_TOKEN']}", "Content-Type": "application/json"},
+                                 headers={"Authorization": f"Bearer {_token()}", "Content-Type": "application/json"},
                                  data=json.dumps(body).encode() if body else None)
     return _send(req)
 
@@ -365,7 +369,7 @@ if __name__ == "__main__":
     import db  # noqa: F401  (loads .env)
     sys.stdout.reconfigure(encoding="utf-8")
     if not channels() and "--quality" not in sys.argv:
-        raise SystemExit("No channel configured: set WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_TO in .env")
+        raise SystemExit("No channel configured: set WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_TO in .env")
     name = os.environ.get("WHATSAPP_TEMPLATE")
     if "--quality" in sys.argv:
         for kind in QBODY:

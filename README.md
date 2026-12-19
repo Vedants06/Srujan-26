@@ -1,6 +1,6 @@
 # Srujan-26
 
-## AquaTwin — Smart Water Digital Twin (PS03)
+## PureIT — Smart Water Digital Twin (PS03)
 
 Team Sticky Notes · Srujan 2026. See [PRD.md](PRD.md) and [CONTRACT.md](CONTRACT.md).
 
@@ -77,7 +77,7 @@ Steps follow Meta's current pages ("WhatsApp Cloud API Get Started" and "Access 
 
 **A. Create the app**
 1. Open **https://developers.facebook.com/apps** and click **Create App**.
-2. Enter an app name (e.g. `AquaTwin`) and your email → **Next**.
+2. Enter an app name (e.g. `PureIT`) and your email → **Next**.
 3. Pick the use case **"Connect with customers through WhatsApp"** → **Next**.
 4. Select a business portfolio, or create one (any name).
 5. On the "publishing requirements" screen click **Next**, then **Create app**.
@@ -100,11 +100,11 @@ Steps follow Meta's current pages ("WhatsApp Cloud API Get Started" and "Access 
    - click **Assign assets**.
 4. Click **Generate token**, select your app, and choose the **longest expiry offered (never)**.
 5. Tick the permissions `business_management`, `whatsapp_business_messaging`, `whatsapp_business_management`. Type "business" in the search box to find them.
-6. **Generate token** → copy it into `WHATSAPP_TOKEN`. It's only shown once.
+6. **Generate token** → copy it into `WHATSAPP_ACCESS_TOKEN`. It's only shown once.
 
 **D. Fill `.env` and test**
 ```
-WHATSAPP_TOKEN=EAAG...
+WHATSAPP_ACCESS_TOKEN=EAAG...
 WHATSAPP_PHONE_NUMBER_ID=1234567890
 WHATSAPP_TO=919812345678
 ```
@@ -113,7 +113,7 @@ Numbers start with the country code, with no `+` or spaces; separate several num
 **The alert message: `aquatwin_alert` template, in English, Hindi and Marathi.**
 
 ```
-🚨 *AquaTwin water alert*
+🚨 *PureIT water alert*
 
 *Problem:* Pipe burst
 *Where:* Zone A pipe
@@ -122,7 +122,7 @@ Numbers start with the country code, with no `+` or spaces; separate several num
 *Action taken:* Closed valve V-A automatically
 *What to do:* Send the repair team. Reopen the valve only after the repair.
 
-Detected at 10:05. Open the AquaTwin dashboard for live details.
+Detected at 10:05. Open the PureIT dashboard for live details.
 ```
 
 - **Language per phone:** add `:hi` or `:mr` after a number, e.g. `WHATSAPP_TO=919812345678:mr,919898765432:hi,919811111111` (no suffix = English). Every field is translated: problem, place and building names, severity, action, what to do.

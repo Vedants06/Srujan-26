@@ -1,4 +1,4 @@
-// AquaTwin sensor node, simulated in Wokwi: ONE ESP32 reading the pipe sensors AND the water-quality probes.
+// PureIT sensor node, simulated in Wokwi: ONE ESP32 reading the pipe sensors AND the water-quality probes.
 // Our twin's numbers arrive over Wi-Fi (read-only feed, see backend/signals.py), are turned back into the electrical
 // signals the real sensors would make, and then read by this firmware exactly as it would on a real box.
 //   pipe side
@@ -187,7 +187,7 @@ void setup() {
 
   Wire.begin(21, 22);
   oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
-  oled.clearDisplay(); oled.setCursor(0, 0); oled.print("AquaTwin node "); oled.print(NODE);
+  oled.clearDisplay(); oled.setCursor(0, 0); oled.print("PureIT node "); oled.print(NODE);
   oled.setCursor(0, 14); oled.print("connecting Wi-Fi..."); oled.display();
 
   WiFi.begin("Wokwi-GUEST", "", 6);

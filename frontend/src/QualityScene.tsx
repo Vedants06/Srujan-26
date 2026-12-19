@@ -32,7 +32,7 @@ export function Cylinder({ at, r, h, color, rotate = false, metal = 0 }: { at: V
 
 function Chip({ at }: { at: V3 }) { return <group position={at}><Box at={[0, .09, 0]} size={[.48, .15, .35]} color="#202a29" />{Array.from({ length: 5 }, (_, i) => [-1, 1].map((s) => <Box key={`${i}${s}`} at={[-.19 + i * .095, .065, s * .22]} size={[.035, .04, .13]} color={METAL} metal={.8} />))}</group> }
 
-/** Uses the locally credited models already shipped with AquaTwin. */
+/** Uses the locally credited models already shipped with PureIT. */
 export function Model({ file, size }: { file: string; size: number }) {
   const { scene } = useGLTF(`/models/hw/${file}.glb`)
   const object = useMemo(() => {

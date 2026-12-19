@@ -1,7 +1,7 @@
 # Wokwi sensor-node simulation: one ESP32, both modules
 
 The **Combined circuit** from the app, running as real firmware in the [Wokwi](https://wokwi.com) simulator, fed with
-numbers from the AquaTwin twin. One ESP32 reads the pipe side (flow, pressure, tank level, line valve) AND the
+numbers from the PureIT twin. One ESP32 reads the pipe side (flow, pressure, tank level, line valve) AND the
 water-quality side (TDS, turbidity, temperature, source valve V-Q). Wokwi's browser version runs on Wokwi's servers,
 so it reaches us through a tunnel.
 

@@ -18,7 +18,7 @@ try:
 except ImportError:
     pass
 
-API = os.environ.get("AQUATWIN_API", "http://127.0.0.1:8000")
+API = os.environ.get("PUREIT_API", "http://127.0.0.1:8000")
 KEY = os.environ.get("SIGNAL_KEY") or secrets.token_urlsafe(9)
 BUILDING_VALVE = {str(i): f"V-{i}" for i in range(1, 7)}
 

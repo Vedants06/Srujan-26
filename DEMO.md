@@ -1,4 +1,4 @@
-# AquaTwin — 5-minute demo script
+# PureIT — 5-minute demo script
 
 Rehearse with a timer. Each step says **what to click** and **what to say**. The chaos panel is bottom-left; view tabs are top.
 

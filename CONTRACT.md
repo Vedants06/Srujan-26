@@ -1,4 +1,4 @@
-# CONTRACT — AquaTwin
+# CONTRACT — PureIT
 
 Agreed shapes for every part of the system. If you change something here, tell the whole team **before** you merge.
 

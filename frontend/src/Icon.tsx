@@ -26,6 +26,7 @@ const P = {
   trendDown: ['M22 17 13.5 8.5l-5 5L2 7', 'M16 17h6v-6'],
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
 } as const
 export type IconName = keyof typeof P
 

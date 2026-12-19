@@ -1,4 +1,4 @@
-# PRD — AquaTwin: Smart Water Digital Twin & Leak Detection (PS03)
+# PRD — PureIT: Smart Water Digital Twin & Leak Detection (PS03)
 
 Srujan 2026 Grand Finale · Team Sticky Notes · 30 hours · 4 people
 Status: **FINAL v2**. This replaces PS03-PRD v1.
@@ -449,7 +449,7 @@ The simulator and detectors run **in the same process** as FastAPI, so there is 
 
 ## 16. Open items
 
-- [ ] Final product name (working name: **AquaTwin**)
+- [ ] Final product name (working name: **PureIT**)
 - [ ] Check the local water tariff (₹ per kL) for A4
 - [ ] Message Dilum Sanjaya about reusing his ESP32 board (optional)
 - [ ] Look into the "GPT image" mention from his post (textures?) — not blocking

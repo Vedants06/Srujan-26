@@ -12,6 +12,7 @@ const PRESETS: { label: string; icon: IconName; body: object; then?: object; not
   { label: 'Stuck meter Canteen', icon: 'gauge', body: { type: 'sensor_fault', target: 'C3', kind: 'flatline' }, note: 'Sensor fault, NOT a leak' },
   { label: 'Supply cut 50%', icon: 'trendDown', body: { type: 'supply_cut', magnitude: 0.5 }, note: 'Shortage: try Fair supply on the dashboard' },
 ]
+const WATER: [string, string][] = [['clear', 'Clear water'], ['muddy', 'Muddy water'], ['salty', 'Salty water'], ['warm', 'Warm water'], ['sensor_dropout', 'Sensor not working']]
 const KINDS = ['leak', 'burst', 'overflow', 'tap_left_open', 'sensor_fault', 'supply_cut']
 
 export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut?: boolean }) {
@@ -60,6 +61,10 @@ export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut
             <button onClick={injectCustom}>Inject</button>
           </div>
         )}
+        <label className="water-type"><span><Icon name="drop" size={14} />Test the water</span>
+          <select aria-label="Type of water entering the campus" value={m?.quality?.preset ?? 'clear'} onChange={(e) => { post('/api/quality', { operation: 'preset', value: e.target.value }); say(e.target.value === 'clear' ? 'Clear water: the check passes and supply continues' : 'Bad water: after two readings the valve shuts and residents are messaged') }}>
+            {WATER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
         <div className="clockctl">
           {[1, 2, 12, 60].map((s) => <button key={s} className={m?.speed === s ? 'on' : ''} onClick={() => post('/api/sim', { speed: s })}>{s}×</button>)}
           <button onClick={() => post('/api/sim', { paused: !m?.paused })}><Icon name={m?.paused ? 'play' : 'pause'} size={14} />{m?.paused ? 'Play' : 'Pause'}</button>

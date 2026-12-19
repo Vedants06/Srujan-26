@@ -1,5 +1,5 @@
 import type { QualityState } from './qualityTypes'
-// Live data from the AquaTwin API (CONTRACT.md). One WebSocket for the whole app.
+// Live data from the PureIT API (CONTRACT.md). One WebSocket for the whole app.
 // 3D components read `live.msg` inside useFrame (no re-render per tick); the HUD uses the useLive() hook.
 import { useEffect, useState } from 'react'
 

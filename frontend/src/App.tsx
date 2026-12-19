@@ -1,4 +1,4 @@
-// AquaTwin: three 3D views (PRD §8.6) + a 2D dashboard (§8.8). The HUD on top shows live status everywhere.
+// PureIT: three 3D views (PRD §8.6) + a 2D dashboard (§8.8). The HUD on top shows live status everywhere.
 import { CameraControls, Stats } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
@@ -30,7 +30,6 @@ const CAMERA: Record<'campus' | 'hardware' | 'combined', Cam> = {
   hardware: [10, 14, 14, 0, 0.3, 0],
   combined: [16, 22, 24, 0, 0.3, 0],
 }
-const SHORT = 700      // below this height the open chaos panel leaves too little room for the journey row
 /** The data journey is one long row of stations. Back off until the row fits in the clear part of the window
  *  (left of the alert column, between the top bar and the chaos panel, open or folded) and centre it there. */
 function journeyCamera(w = window.innerWidth, h = window.innerHeight): Cam {
@@ -105,57 +104,96 @@ function Lights({ outdoor, bench }: { outdoor: boolean; bench: boolean }) {
   )
 }
 
+/** A round analogue clock for the simulation time: no background, hands and ticks only. */
+function AnalogClock({ t }: { t: Date | null }) {
+  const h = t ? t.getHours() % 12 + t.getMinutes() / 60 : 0, mi = t ? t.getMinutes() : 0
+  const hand = (deg: number, len: number, w: number) => <line x1="50" y1="50" x2={50 + len * Math.sin((deg * Math.PI) / 180)} y2={50 - len * Math.cos((deg * Math.PI) / 180)} strokeWidth={w} strokeLinecap="round" />
+  return (
+    <svg className="analog" viewBox="0 0 100 100" role="img" aria-label={t ? `Simulation time ${t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}` : 'Connecting'}>
+      <circle cx="50" cy="50" r="46" fill="none" strokeWidth="2.5" />
+      {Array.from({ length: 12 }, (_, i) => <line key={i} x1="50" y1={i % 3 ? 8 : 6} x2="50" y2={i % 3 ? 12 : 15} strokeWidth={i % 3 ? 1.5 : 2.5} strokeLinecap="round" transform={`rotate(${i * 30} 50 50)`} />)}
+      {t && <>{hand(h * 30, 25, 4)}{hand(mi * 6, 36, 2.6)}</>}
+      <circle cx="50" cy="50" r="3" className="analog-pin" />
+    </svg>
+  )
+}
+
 function Hud({ view, go, node, net, onAlert }: { view: View; go: (v: View) => void; node: Node | null; net: Network | null; onAlert: (id: number) => void }) {
   const connected = useConnection()
   const m = useLive(250)
-  const [short, setShort] = useState(() => window.innerHeight < SHORT)
-  useEffect(() => {
-    const f = () => setShort(window.innerHeight < SHORT)
-    window.addEventListener('resize', f)
-    return () => window.removeEventListener('resize', f)
-  }, [])
   const t = m?.sim_time ? new Date(m.sim_time) : null
   const alerts = m?.open_alerts ?? []
-  const [shut, setShut] = useState(false)
-  const [mobileAlerts, setMobileAlerts] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [bell, setBell] = useState(false)
   const [sound, setSound] = useState(false)
+  const [toasts, setToasts] = useState<{ key: number; a: Msg['new_alerts'][number] }[]>([])
+  const seq = useRef(0)
   const sourceShut = m?.quality?.valve === 'CLOSED'      // the water-quality station closed the source valve
-  const onTick = useCallback((x: Msg) => { if (sound && x.new_alerts.some((a) => a.severity === 'critical')) alarm() }, [sound])
+  const count = alerts.length + (sourceShut ? 1 : 0)
+  const onTick = useCallback((x: Msg) => {
+    if (sound && x.new_alerts.some((a) => a.severity === 'critical')) alarm()
+    for (const a of x.new_alerts) {                       // a new alert pops up for a few seconds
+      const key = ++seq.current
+      setToasts((l) => [...l.slice(-2), { key, a }])
+      setTimeout(() => setToasts((l) => l.filter((q) => q.key !== key)), 8000)
+    }
+  }, [sound])
   useTick(onTick)
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); setBell(false) } }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [])
   const { t: tr } = useT()
+  const views = ['dashboard', 'campus', 'hardware', 'quality', 'combined', 'journey'] as View[]
   return (
     <>
-      <header className="top">
-        <div className="brand"><span className="mark"><Icon name="drop" size={15} /></span><b>AquaTwin</b><span>{tr('hud.tag')}</span></div>
+      <button className="hb" onClick={() => setMenu(true)} aria-label="Open the menu" aria-expanded={menu}><Icon name="menu" size={20} /></button>
+      {menu && <div className="side-backdrop" onClick={() => setMenu(false)} />}
+      <aside className={`side-menu ${menu ? 'open' : ''}`} aria-hidden={!menu} aria-label="Menu">
+        <div className="side-head"><div><b>PureIT</b><span>{tr('hud.tag')}</span></div><button onClick={() => setMenu(false)} aria-label="Close the menu"><Icon name="x" size={16} /></button></div>
         <nav>
-          {(['dashboard', 'campus', 'hardware', 'quality', 'combined', 'journey'] as View[]).map((v) => (
-            <button key={v} className={v === view ? 'on' : ''} onClick={() => go(v)} title="click again to re-centre the camera">
+          {views.map((v) => (
+            <button key={v} className={v === view ? 'on' : ''} tabIndex={menu ? 0 : -1} onClick={() => { go(v); setMenu(false) }}>
               {tr(`nav.${v}`)}{v === 'hardware' && node ? ` (${node.flow})` : ''}
             </button>
           ))}
         </nav>
-        <div className="clock">
-          {t ? t.toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : 'connecting…'}
-          <small className={connected ? '' : 'offline'}>{!connected ? 'Reconnecting · readings may be stale' : m ? `${m.speed}× · ${m.paused ? 'paused' : 'live'}` : 'Connecting'}</small>
-        </div>
-        <div className="kpi"><b>₹{(m?.totals.rupees_lost ?? 0).toLocaleString('en-IN')}</b><small>{tr('hud.lost')}</small></div>
-        <div className="kpi good"><b>{((m?.totals.litres_saved ?? 0) / 1000).toFixed(0)} kL</b><small>{tr('hud.saved')}</small></div>
-        <button className="incidents-toggle" onClick={() => setMobileAlerts(!mobileAlerts)} aria-expanded={mobileAlerts}>Incidents {alerts.length}</button>
-        <button className="mute" onClick={() => setSound(!sound)} title="alarm sound for critical alerts" aria-label="alarm sound" aria-pressed={sound}><Icon name={sound ? 'bell' : 'bellOff'} size={16} /></button>
-      </header>
-      <aside className={`alerts ${shut ? 'shut' : ''} ${mobileAlerts ? 'mobile-open' : ''}`}>
-        <h3 onClick={() => setShut(!shut)} title="click to show / hide">{tr('hud.alerts')} <span>{alerts.length + (sourceShut ? 1 : 0)}</span><Icon name={shut ? 'right' : 'down'} size={14} className="chev" /></h3>
-        {sourceShut && <button className="quality-side-incident" onClick={() => go('quality')}><b><i className="sev" />Source quality · V-Q closed</b><p>{m?.quality?.reason}</p><small>{m?.community_notice?.kind === 'notice' ? `Community told at ${m.community_notice.ts.slice(11, 16)}: do not drink tap water for now` : 'Inspect the water-quality station'}</small></button>}
-        {alerts.length === 0 && !sourceShut && <p className="calm">{tr('hud.calm')}</p>}
-        {alerts.slice().reverse().map((a) => (
-          <div key={a.id} className={`alert ${a.severity}`} onClick={() => onAlert(a.id)} title="click for details">
-            <b><i className="sev" />{a.type.replace('_', ' ')} · {a.location_name}</b>
-            <p>{a.explanation}</p>
-            <small>₹{a.rupees_lost.toLocaleString('en-IN')} · {Math.round(a.litres_lost).toLocaleString('en-IN')} L{a.action ? ` · ${a.action}` : ''}</small>
-          </div>
-        ))}
       </aside>
-      <Chaos net={net} autoShut={view === 'dashboard' || (view === 'journey' && short)} />
+
+      <div className="hud-right">
+        <div className="hud-cost">
+          <b>₹{(m?.totals.rupees_lost ?? 0).toLocaleString('en-IN')}</b><small>{tr('hud.lost')}</small>
+          <b className="good">{((m?.totals.litres_saved ?? 0) / 1000).toFixed(0)} kL</b><small>{tr('hud.saved')}</small>
+        </div>
+        <div className="hud-time">
+          <AnalogClock t={t} />
+          <div className="hud-under">
+            <span className={connected ? '' : 'offline'}>{!connected ? 'Reconnecting…' : t ? `${t.toLocaleString('en-IN', { weekday: 'short' })} · ${m ? `${m.speed}× ${m.paused ? 'paused' : 'live'}` : ''}` : 'Connecting…'}</span>
+            <button className="bell" onClick={() => setBell(!bell)} aria-label={`Notifications, ${count} open`} aria-expanded={bell}><Icon name="bell" size={17} />{count > 0 && <i>{count}</i>}</button>
+          </div>
+        </div>
+        {toasts.length > 0 && !bell && <div className="toasts" role="status">{toasts.map(({ key, a }) => (
+          <button key={key} className={`toast-alert ${a.severity}`} onClick={() => { onAlert(a.id); setToasts((l) => l.filter((q) => q.key !== key)) }}>
+            <b><i className="sev" />{a.type.replace('_', ' ')} · {a.location_name}</b><span>{a.explanation}</span>
+          </button>))}</div>}
+        {bell && <>
+          <div className="side-backdrop clear" onClick={() => setBell(false)} />
+          <section className="notif" aria-label="Notifications">
+            <h3>{tr('hud.alerts')} <span>{count}</span><button onClick={() => setSound(!sound)} title="alarm sound for critical alerts" aria-label="alarm sound" aria-pressed={sound}><Icon name={sound ? 'bell' : 'bellOff'} size={15} /></button></h3>
+            {sourceShut && <button className="quality-side-incident" onClick={() => { go('quality'); setBell(false) }}><b><i className="sev" />Source water not good · supply stopped</b><p>{m?.quality?.reason}</p><small>{m?.community_notice?.kind === 'notice' ? `Residents told at ${m.community_notice.ts.slice(11, 16)}: do not drink tap water for now` : 'Open the water quality check'}</small></button>}
+            {count === 0 && <p className="calm">{tr('hud.calm')}</p>}
+            {alerts.slice().reverse().map((a) => (
+              <div key={a.id} className={`alert ${a.severity}`} onClick={() => { onAlert(a.id); setBell(false) }} title="click for details">
+                <b><i className="sev" />{a.type.replace('_', ' ')} · {a.location_name}</b>
+                <p>{a.explanation}</p>
+                <small>₹{a.rupees_lost.toLocaleString('en-IN')} · {Math.round(a.litres_lost).toLocaleString('en-IN')} L{a.action ? ` · ${a.action}` : ''}</small>
+              </div>
+            ))}
+          </section>
+        </>}
+      </div>
+      <Chaos net={net} autoShut={view === 'dashboard' || view === 'journey'} />
     </>
   )
 }
@@ -219,7 +257,7 @@ export default function App() {
       {detail != null && <AlertDetail id={detail} onClose={() => setDetail(null)} />}
       {view === 'hardware' && current && <Suspense fallback={null}><HardwareOverlay node={current} /></Suspense>}
       {view === 'combined' && current && <Suspense fallback={null}><HardwareOverlay node={current} combined /></Suspense>}
-      {!net && <div className="loading" role="status"><strong>Waiting for the AquaTwin API</strong><p>The dashboard and ML forecasts need the backend on port 8000.</p><p>From the repository root run <code>python dev.py</code> to start both services.</p><small>If it exits, check the backend terminal for the startup error.</small></div>}
+      {!net && <div className="loading" role="status"><strong>Waiting for the PureIT API</strong><p>The dashboard and ML forecasts need the backend on port 8000.</p><p>From the repository root run <code>python dev.py</code> to start both services.</p><small>If it exits, check the backend terminal for the startup error.</small></div>}
     </div>
   )
 }
