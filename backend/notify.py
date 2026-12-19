@@ -23,13 +23,16 @@ import queue
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.request
 
 from brain import TARIFF_PER_KL
 
 NOTIFY = {"critical", "high"}
-GAP_S = 1.0
+TIMEOUT_S = 8                                # one HTTP call; a phone alert must not hang on a slow link
+_bad_templates = {}                         # (template, language) -> when Meta last said it does not exist / is not approved yet
+BAD_TTL_S = 600                             # until approved, go straight to plain text instead of failing first on every message
 API = "https://graph.facebook.com"
 KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TO",
         "WHATSAPP_API_VERSION", "WHATSAPP_TEMPLATE", "WHATSAPP_WABA_ID")
@@ -167,7 +170,7 @@ def requests(a, langs=None):
         for to, lang in recipients():
             for lg in langs or [lang]:
                 tries = []
-                if e("WHATSAPP_TEMPLATE"):
+                if e("WHATSAPP_TEMPLATE") and not _template_off(e("WHATSAPP_TEMPLATE"), lg):
                     tpl = dict(name=e("WHATSAPP_TEMPLATE"), language=dict(code=lg), components=[dict(
                         type="body", parameters=[dict(type="text", text=v) for v in fields(a, lg)])])
                     tries.append(urllib.request.Request(url, headers=hdr, data=json.dumps(
@@ -183,12 +186,23 @@ def requests(a, langs=None):
     return out
 
 
+def _template_off(name, lang):
+    t = _bad_templates.get((name, lang))
+    return bool(t) and time.time() - t < BAD_TTL_S
+
+
 def deliver(tries):
     """Try each alternative until one is accepted. -> list of (kind, ok, reply)."""
     log = []
     for req in tries:
         ok, reply = _send(req)
         log.append(("template" if b'"template"' in req.data else "text", ok, reply))
+        if not ok and b'"template"' in req.data and '"code":132' in reply:       # not found / not approved / paused: stop trying it for a while
+            try:
+                t = json.loads(req.data)["template"]
+                _bad_templates[(t["name"], t["language"]["code"])] = time.time()
+            except Exception:
+                pass
         print(f"notify {'sent' if ok else 'refused'} {log[-1][0]}: {reply[:160]}", flush=True)   # what Meta answered, for the backend log
         if ok:
             break
@@ -208,29 +222,30 @@ def channels():
                                   ("telegram", e("TELEGRAM_BOT_TOKEN") and e("TELEGRAM_CHAT_ID"))) if on]
 
 
-def _send(req, retries=2):
+def _send(req, retries=1):
     """-> (ok, short reply). Never raises: a failed phone alert must never break the twin.
     Network blips (DNS, timeouts) are retried; a refusal from the service (HTTP error) is not."""
     host = req.full_url.split("/")[2]
     for attempt in range(retries + 1):
         try:
-            return True, f"{host}: {urllib.request.urlopen(req, timeout=15).read()[:300].decode(errors='replace')}"
+            return True, f"{host}: {urllib.request.urlopen(req, timeout=TIMEOUT_S).read()[:300].decode(errors='replace')}"
         except urllib.error.HTTPError as ex:
             return False, f"{host}: {ex} {ex.read()[:300].decode(errors='replace')}"
         except Exception as ex:
             if attempt == retries:
                 return False, f"{host}: {ex}"
-            time.sleep(2)
+            time.sleep(1)
 
 
 def _work():
     while True:
         a = _q.get()
-        for tries in (quality_requests(*a["_notice"]) if "_notice" in a else requests(a)):
-            log = deliver(tries)
-            if not log[-1][1]:
-                print("notify failed:", log, flush=True)
-            time.sleep(GAP_S)
+        batch = quality_requests(*a["_notice"]) if "_notice" in a else requests(a)
+        # every recipient at once, so three numbers take as long as one
+        with ThreadPoolExecutor(max_workers=max(1, min(8, len(batch)))) as pool:
+            for log in pool.map(deliver, batch):
+                if not log[-1][1]:
+                    print("notify failed:", log, flush=True)
 
 
 def alert(a):
@@ -307,13 +322,15 @@ def quality_requests(kind, snap, ts, langs=None):
         key, default = QTEMPLATE[kind]
         for to, lang in recipients():
             for lg in langs or [lang]:
-                tpl = dict(name=e(key, default), language=dict(code=lg), components=[dict(
-                    type="body", parameters=[dict(type="text", text=v) for v in quality_fields(kind, snap, ts, lg)])])
-                out.append([
-                    urllib.request.Request(url, headers=hdr, data=json.dumps(
-                        dict(messaging_product="whatsapp", to=to, type="template", template=tpl)).encode()),
-                    urllib.request.Request(url, headers=hdr, data=json.dumps(
-                        dict(messaging_product="whatsapp", to=to, type="text", text=dict(body=quality_text(kind, snap, ts, lg)))).encode())])
+                tries = []
+                if not _template_off(e(key, default), lg):
+                    tpl = dict(name=e(key, default), language=dict(code=lg), components=[dict(
+                        type="body", parameters=[dict(type="text", text=v) for v in quality_fields(kind, snap, ts, lg)])])
+                    tries.append(urllib.request.Request(url, headers=hdr, data=json.dumps(
+                        dict(messaging_product="whatsapp", to=to, type="template", template=tpl)).encode()))
+                tries.append(urllib.request.Request(url, headers=hdr, data=json.dumps(
+                    dict(messaging_product="whatsapp", to=to, type="text", text=dict(body=quality_text(kind, snap, ts, lg)))).encode()))
+                out.append(tries)
     if e("TELEGRAM_BOT_TOKEN") and e("TELEGRAM_CHAT_ID"):
         out.append([urllib.request.Request(
             f"https://api.telegram.org/bot{e('TELEGRAM_BOT_TOKEN')}/sendMessage",

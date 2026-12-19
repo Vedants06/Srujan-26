@@ -61,6 +61,16 @@ export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut
             <button onClick={injectCustom}>Inject</button>
           </div>
         )}
+        <div className="pump-ctl">
+          <span><Icon name="zap" size={14} />Pump
+            <b className={m?.pump === 'ON' ? 'good' : 'bad'}>{m?.pump ?? '…'}</b>
+            <small>{m?.pump_plan?.scheduled ? 'follows the timetable' : 'manual'}</small></span>
+          <div>
+            <button className={m?.pump === 'ON' && !m?.pump_plan?.scheduled ? 'on' : ''} onClick={async () => { await post('/api/pump', { schedule: false, on: true }); say('Pump on: running all day until you switch it off or use the timetable') }}>On</button>
+            <button className={m?.pump === 'OFF' ? 'on' : ''} onClick={async () => { await post('/api/pump', { on: false }); say('Pump off: no water goes into the pipes') }}>Off</button>
+            <button className={m?.pump_plan?.scheduled ? 'on' : ''} title={(m?.pump_plan?.windows ?? []).join(' · ')} onClick={async () => { await post('/api/pump', { schedule: true, on: true }); say(`Pump follows the timetable: ${(m?.pump_plan?.windows ?? ['08:00-09:30', '16:00-17:00', '21:00-23:00']).join(', ')}`) }}>Timetable</button>
+          </div>
+        </div>
         <label className="water-type"><span><Icon name="drop" size={14} />Test the water</span>
           <select aria-label="Type of water entering the campus" value={m?.quality?.preset ?? 'clear'} onChange={(e) => { post('/api/quality', { operation: 'preset', value: e.target.value }); say(e.target.value === 'clear' ? 'Clear water: the check passes and supply continues' : 'Bad water: after two readings the valve shuts and residents are messaged') }}>
             {WATER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

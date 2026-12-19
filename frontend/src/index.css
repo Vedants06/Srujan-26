@@ -759,3 +759,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role='button']
 /* the chaos panel's water-type picker */
 .water-type { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-2); }
 .water-type span { display: flex; align-items: center; gap: 6px; } .water-type select { width: 100%; font-size: 12.5px; padding: 6px 8px; }
+.pump-ctl { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-2); }
+.pump-ctl > span { display: flex; align-items: center; gap: 6px; } .pump-ctl b.good { color: var(--ok); } .pump-ctl b.bad { color: var(--bad); } .pump-ctl small { font-weight: 400; color: var(--muted); }
+.pump-ctl > div { display: flex; gap: 6px; } .chaos-panel .pump-ctl button { flex: 1; justify-content: center; }
