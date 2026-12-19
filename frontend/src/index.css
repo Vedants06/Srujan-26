@@ -172,7 +172,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role='button']
 .resolve:hover { opacity: .9; }
 
 /* ---- dashboard frame ------------------------------------------------------------------------ */
-.dash { z-index: 20; position: absolute; top: 118px; left: 12px; right: 344px; bottom: 12px; overflow: auto; container-type: inline-size;
+.dash { z-index: 20; position: absolute; top: 76px; left: 12px; right: 344px; bottom: 12px; overflow: auto; container-type: inline-size;
   background: var(--bg); display: flex; flex-direction: column; gap: 12px; padding: 0 2px 60px; scrollbar-gutter: stable; font-variant-numeric: tabular-nums; }
 
 .dash-bar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -385,7 +385,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role='button']
 
 /* ---- Q-01 water-quality lab: uses the project's theme tokens (dark graphite, or light in Light mode) so it matches the dashboard. */
 .view-quality .alerts, .view-quality .chaos-panel { display: none; }
-.quality-lab { position: absolute; inset: 118px 12px 12px; display: flex; flex-direction: column; background: var(--surface); z-index: 25; overflow: hidden;
+.quality-lab { position: absolute; inset: 76px 12px 12px; display: flex; flex-direction: column; background: var(--surface); z-index: 25; overflow: hidden;
   border: 1px solid var(--border); border-radius: 14px; color: var(--text); font-size: 13px; }
 :where(.quality-lab) button { cursor: pointer; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); border-radius: 8px; padding: 7px 10px; }
 :where(.quality-lab) button:hover { background: var(--surface-3); }
@@ -502,7 +502,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role='button']
 
 /* Map-led operations overview: a quiet canvas, not a wall of diagnostics. */
 .view-dashboard { background: linear-gradient(135deg,#eeedfc 0%,#f4f8fc 55%,#e9faf5 100%); }
-.view-dashboard .dash { right: 22px; left: 22px; top: 118px; bottom: 16px; border-radius: 18px; padding: 20px 26px 50px; background: #fff; color: #334155; box-shadow: 0 12px 44px #64748b12; gap: 18px; }
+.view-dashboard .dash { right: 22px; left: 22px; top: 84px; bottom: 16px; border-radius: 18px; padding: 20px 26px 50px; background: #fff; color: #334155; box-shadow: 0 12px 44px #64748b12; gap: 18px; }
 .view-dashboard .dash-bar { background: #fff; padding-bottom: 12px; border-bottom: 1px solid #f0f1f6; position: relative; }
 .view-dashboard .tabs { background: none; border: none; padding: 0; gap: 8px; }
 .view-dashboard .tabs button { color: #9a9eb0; font-size: 11px; padding: 8px 12px; }
@@ -756,40 +756,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, [role='button']
 .city-map-legend b { font-size: 12px; } .city-map-legend b small { font-weight: 400; color: #6b7280; margin-left: 4px; }
 .city-map-legend span { display: flex; align-items: center; gap: 8px; } .city-map-legend i { display: inline-block; width: 22px; height: 4px; border-radius: 2px; }
 
-/* ---- HUD: hamburger + sliding menu on the left, clock, cost and notifications on the right; no bar behind them ---- */
-.hb { position: fixed; z-index: 45; top: 14px; left: 14px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); box-shadow: var(--shadow); cursor: pointer; }
-.hb:hover { background: var(--surface-2); }
-.side-backdrop { position: fixed; inset: 0; z-index: 46; background: rgba(8, 10, 14, .28); } .side-backdrop.clear { background: transparent; z-index: 47; }
-.side-menu { position: fixed; z-index: 48; top: 0; left: 0; bottom: 0; width: 264px; background: var(--surface); border-right: 1px solid var(--border-2); box-shadow: 8px 0 32px rgba(0,0,0,.22); transform: translateX(-102%); transition: transform .24s ease; display: flex; flex-direction: column; padding: 16px 14px; }
-.side-menu.open { transform: translateX(0); }
-.side-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 4px 6px 16px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
-.side-head b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.01em; } .side-head span { color: var(--muted); font-size: 12px; }
-.side-head button { border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 8px; } .side-head button:hover { background: var(--surface-3); color: var(--text); }
-.side-menu nav { display: flex; flex-direction: column; gap: 4px; }
-.side-menu nav button { text-align: left; border: 0; background: none; padding: 11px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--text-2); }
-.side-menu nav button:hover { background: var(--surface-2); color: var(--text); } .side-menu nav button.on { background: var(--surface-3); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
-@media (prefers-reduced-motion: reduce) { .side-menu { transition: none; } }
-.hud-right { position: fixed; z-index: 40; top: 8px; right: 14px; display: flex; align-items: flex-start; gap: 14px; pointer-events: none; }
-.hud-right > * { pointer-events: auto; }
-.hud-cost { display: grid; gap: 0; padding-top: 14px; text-align: right; color: var(--text); text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); font-variant-numeric: tabular-nums; }
-.hud-cost b { font-size: 17px; font-weight: 600; } .hud-cost b.good { margin-top: 6px; color: var(--ok); } .hud-cost small { font-size: 11px; color: var(--text-2); }
-.hud-time { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.analog { width: 84px; height: 84px; display: block; overflow: visible; filter: drop-shadow(0 0 4px var(--bg)); }
-.analog circle, .analog line { stroke: var(--text); } .analog circle { fill: none; } .analog .analog-pin { fill: var(--accent); stroke: none; }
-.analog line:nth-last-child(-n+3) { stroke: var(--text); }
-.hud-under { display: flex; align-items: center; gap: 8px; color: var(--text); text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); font-size: 12px; font-weight: 500; white-space: nowrap; }
-.hud-under .offline { color: var(--bad); }
-.bell { position: relative; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); box-shadow: var(--shadow); cursor: pointer; padding: 0; }
-.bell i { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-style: normal; font-weight: 700; display: grid; place-items: center; }
-.toasts { position: absolute; top: 118px; right: 0; width: 320px; display: flex; flex-direction: column; gap: 8px; }
-.toast-alert { text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--border-2); border-left: 4px solid var(--warn); border-radius: 10px; padding: 10px 12px; box-shadow: var(--shadow), 0 8px 24px rgba(0,0,0,.18); animation: toastIn .28s ease; }
-.toast-alert.critical, .toast-alert.high { border-left-color: var(--bad); }
-.toast-alert b { display: flex; align-items: center; gap: 7px; font-size: 12.5px; text-transform: capitalize; } .toast-alert span { display: block; margin-top: 3px; font-size: 12px; color: var(--text-2); line-height: 1.4; }
-@keyframes toastIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-.notif { position: absolute; top: 122px; right: 0; width: 340px; max-height: calc(100vh - 150px); overflow: auto; z-index: 48; background: var(--surface); border: 1px solid var(--border-2); border-radius: 14px; box-shadow: 0 16px 48px rgba(0,0,0,.28); padding: 8px 8px 6px; }
-.notif h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 8px 10px; font-size: 13.5px; font-weight: 600; }
-.notif h3 span { font-size: 11px; font-weight: 600; background: var(--surface-3); color: var(--text-2); border-radius: 99px; padding: 1px 8px; }
-.notif h3 button { margin-left: auto; border: 0; background: none; color: var(--muted); padding: 5px; border-radius: 8px; } .notif h3 button[aria-pressed='true'] { color: var(--text); background: var(--surface-3); }
+/* the chaos panel's water-type picker */
 .water-type { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-2); }
 .water-type span { display: flex; align-items: center; gap: 6px; } .water-type select { width: 100%; font-size: 12.5px; padding: 6px 8px; }
-@media (max-width: 760px) { .hud-cost { display: none; } .analog { width: 64px; height: 64px; } .toasts, .notif { width: min(320px, calc(100vw - 28px)); } }
