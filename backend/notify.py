@@ -189,6 +189,7 @@ def deliver(tries):
     for req in tries:
         ok, reply = _send(req)
         log.append(("template" if b'"template"' in req.data else "text", ok, reply))
+        print(f"notify {'sent' if ok else 'refused'} {log[-1][0]}: {reply[:160]}", flush=True)   # what Meta answered, for the backend log
         if ok:
             break
     return log

@@ -134,17 +134,20 @@ function PipeRun({ pipe, all, feed, supports = true }: { pipe: Pipe; all: Pipe[]
     if (live.msg) {
       const open = !pipe.valve || live.msg.valves[pipe.valve] !== 'CLOSED'
       // water reaches the pipes only while the pump runs AND the source water has passed the quality check (V-Q open)
-      const supplied = open && live.msg.pump !== 'OFF' && live.msg.quality?.valve !== 'CLOSED'
       const reached = !parent || (FILL[parent.id] ?? 0) >= parent.frac - 0.002     // the water has got as far as this pipe's junction
+      // a burst lets the water out where the pipe breaks, so none goes on past that point: the water stops there, and the
+      // stretches beyond it (and the pipes that branch off beyond it) are no longer supplied and run dry
+      const cap = live.msg.faults.some((x) => x.type === 'burst' && x.target === pipe.id) ? 0.55 : 1
+      const supplied = open && live.msg.pump !== 'OFF' && live.msg.quality?.valve !== 'CLOSED' && reached
       const front = (Math.max(18, U * VIS_SPEED * 5) * Math.min(dt, .4)) / len        // scene units per second, as a fraction of the pipe
       let f = FILL[pipe.id] ?? 0, tl = TAIL[pipe.id] ?? 0
       if (supplied) {
         tl = 0                                                  // fresh water enters at the pump end
-        if (reached) f = Math.min(1, f + front)
+        f = Math.min(cap, f + front)
       } else if (f > 0) {
         // Cut off: nothing flows back to the pump. What is in the pipe keeps moving forward and leaves at the far end,
         // the tail following the head, and a downstream pipe only starts emptying once the one before it has emptied past its junction.
-        const upstreamGone = !parent || (TAIL[parent.id] ?? 0) >= parent.frac - 0.002 || (FILL[parent.id] ?? 0) <= 0.001
+        const upstreamGone = !parent || !reached || (TAIL[parent.id] ?? 0) >= parent.frac - 0.002 || (FILL[parent.id] ?? 0) <= 0.001
         f = Math.min(1, f + front)
         if (upstreamGone) tl = Math.min(1, tl + front)
         if (tl >= f - 0.001 && f >= 1) { f = 0; tl = 0 }
