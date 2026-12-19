@@ -96,6 +96,8 @@ class Simulator:
         f = dict(id=self._next_id, type=type, target=target, magnitude=magnitude, kind=kind, start=self.t,
                  end=self.t + timedelta(minutes=duration_min) if duration_min else None)
         self._next_id += 1
+        if type == "overflow":                     # the float valve sticks open on a tank that is already nearly full, so the overflow shows within the supply window
+            self.level[target] = max(self.level[target], 0.97 * next(b["tank_l"] for b in N.BUILDINGS if b["id"] == target))
         self.active.append(f)
         self.log.append(f)
         return f

@@ -10,9 +10,12 @@ const PRESETS: { label: string; icon: IconName; body: object; then?: object; not
   { label: 'Hidden leak Canteen pipe', icon: 'drops', body: { type: 'leak', target: 'S3', magnitude: 20 }, note: 'Water balance finds the exact pipe' },
   { label: 'Overflow Canteen tank', icon: 'waves', body: { type: 'overflow', target: '3' }, note: 'Float valve stuck: inlet closed automatically' },
   { label: 'Stuck meter Canteen', icon: 'gauge', body: { type: 'sensor_fault', target: 'C3', kind: 'flatline' }, note: 'Sensor fault, NOT a leak' },
-  { label: 'Supply cut 50%', icon: 'trendDown', body: { type: 'supply_cut', magnitude: 0.5 }, note: 'Shortage: try Fair supply on the dashboard' },
+  { label: 'Supply cut 80%', icon: 'trendDown', body: { type: 'supply_cut', magnitude: 0.8 }, note: 'Shortage: the tanks fall all day; try Fair supply on the dashboard' },
 ]
 const WATER: [string, string][] = [['clear', 'Clear water'], ['muddy', 'Muddy water'], ['salty', 'Salty water'], ['warm', 'Warm water'], ['sensor_dropout', 'Sensor not working']]
+// These faults only show while water is flowing, so the chaos button first makes sure the pump is supplying.
+const NEEDS_WATER = new Set(['burst', 'leak', 'overflow', 'supply_cut'])
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 const KINDS = ['leak', 'burst', 'overflow', 'tap_left_open', 'sensor_fault', 'supply_cut']
 
 export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut?: boolean }) {
@@ -25,11 +28,24 @@ export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut
   const [f, setF] = useState({ type: 'leak', target: 'ZA', magnitude: '', kind: 'flatline', duration: '' })
   const [msg, setMsg] = useState('')
   const say = (t: string) => { setMsg(t); setTimeout(() => setMsg(''), 4000) }
+  /** Pump off? Switch it on, or move the clock to ten minutes into the next supply window, so the fault can be seen. */
+  const ensureSupply = async (type: string) => {
+    const plan = m?.pump_plan
+    if (!NEEDS_WATER.has(type) || m?.pump === 'ON') return ''
+    if (!plan?.scheduled || plan.in_window) { await post('/api/pump', { on: true }); return 'Pump switched on. ' }
+    const now = new Date(m!.sim_time), mins = now.getHours() * 60 + now.getMinutes()
+    const starts = plan.windows.map((w) => toMin(w.slice(0, 5)))
+    const next = (starts.find((x) => x > mins) ?? starts[0] + 1440) + 10
+    const hh = String(Math.floor((next % 1440) / 60)).padStart(2, '0'), mm = String(next % 60).padStart(2, '0')
+    await post('/api/sim', { jump_to: `${hh}:${mm}` })
+    return `Clock moved to ${hh}:${mm}, when the pump supplies. `
+  }
   const run = async (p: (typeof PRESETS)[number]) => {
+    const lead = await ensureSupply(String((p.body as { type: string }).type))
     const r = await post('/api/inject', p.body)
     if (r.detail) return say(r.detail)
     if (p.then) await post('/api/sim', p.then)
-    say(`Injected: ${p.note}`)
+    say(`${lead}Injected: ${p.note}`)
   }
   const targets = f.type === 'leak' || f.type === 'burst' ? ['T1', 'ZA', 'ZB', ...(net?.buildings.map((b) => b.pipe) ?? [])]
     : f.type === 'sensor_fault' ? ['M0', 'Z1', 'Z2', ...(net?.buildings.flatMap((b) => ['B', 'C', 'L', 'PR_B'].map((p) => p + b.id)) ?? [])]
@@ -40,8 +56,9 @@ export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut
     if (f.magnitude) body.magnitude = Number(f.magnitude)
     if (f.duration) body.duration_min = Number(f.duration)
     if (f.type === 'sensor_fault') body.kind = f.kind
+    const lead = await ensureSupply(f.type)
     const r = await post('/api/inject', body)
-    say(r.detail ? r.detail : `Injected ${f.type} on ${f.target || 'supply'}`)
+    say(r.detail ? r.detail : `${lead}Injected ${f.type} on ${f.target || 'supply'}`)
   }
   return (
     <div className={`chaos-panel ${open ? '' : 'shut'}`}>
@@ -72,7 +89,7 @@ export function Chaos({ net, autoShut = false }: { net: Network | null; autoShut
           </div>
         </div>
         <label className="water-type"><span><Icon name="drop" size={14} />Test the water</span>
-          <select aria-label="Type of water entering the campus" value={m?.quality?.preset ?? 'clear'} onChange={(e) => { post('/api/quality', { operation: 'preset', value: e.target.value }); say(e.target.value === 'clear' ? 'Clear water: the check passes and supply continues' : 'Bad water: after two readings the valve shuts and residents are messaged') }}>
+          <select aria-label="Type of water entering the campus" value={m?.quality?.preset ?? 'clear'} onChange={(e) => { post('/api/quality', { operation: 'preset', value: e.target.value }); say(e.target.value === 'clear' ? 'Clear water: the check passes and supply continues' : e.target.value === 'warm' ? 'Warm water: the temperature rises but the water stays within the limits, so supply continues' : 'Bad water: after two readings the valve shuts and residents are messaged') }}>
             {WATER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
         <div className="clockctl">
